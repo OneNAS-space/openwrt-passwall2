@@ -326,7 +326,7 @@ end
 
 -- Which node does each balancer of the running main node currently pick (needs xray with RoutingService, see util_xray.lua)
 function balancer_status()
-	local e = { running = false, balancers = {} }
+	local e = { running = false, balancers = {}, rules = {} }
 	local info = jsonParse(fs.readfile(api.TMP_PATH .. "/balancer_info") or "")
 	local bin = api.get_app_path("xray")
 	if type(info) == "table" and tonumber(info.port) and type(info.balancers) == "table" and bin and fs.access(bin, "x") then
@@ -334,40 +334,42 @@ function balancer_status()
 		uci_foreach("nodes", function(n)
 			node_ids[#node_ids + 1] = n[".name"]
 		end)
-		-- display order = the order of the rules (default node first, then the shunt rules as configured), whatever the probe results are
-		local order_of, order_n = {}, 0
-		local function add_order(id)
-			if type(id) == "string" and id ~= "" and not order_of[id] then
-				order_n = order_n + 1
-				order_of[id] = order_n
+		-- the rows mirror the rules: the default node first, then the shunt rules as configured, whatever the probe results are
+		-- value = what the rule is set to: _default / _direct / _blackhole or a node id; a rule that is closed (no node) is not in effect and left out
+		local rules = {}
+		local function add_rule(id, name)
+			if type(id) ~= "string" or id == "" then return end
+			local r = { name = name, value = id }
+			if id:sub(1, 1) ~= "_" then
+				local n = uci_get(id)
+				if n and n.protocol == "_balancing" then
+					r.balancer = true
+				else
+					r.text = n and n.remarks or id
+				end
 			end
+			rules[#rules + 1] = r
 		end
 		local main_id = uci_get("@global[0]", "node")
 		local main = main_id and main_id ~= "" and uci_get(main_id) or nil
 		if main then
 			if main.protocol == "_shunt" then
-				add_order(main.default_node)
+				add_rule(main.default_node or "_direct", nil)
 				uci_foreach("shunt_rules", function(r)
 					if r.group == main.shunt_group and r.remarks then
-						add_order(main[r[".name"]])
+						add_rule(main[r[".name"]], r.remarks)
 					end
 				end)
 			else
-				add_order(main_id)
+				add_rule(main_id, nil)
 			end
 		end
-		-- a balancer that is the fallback of another balancer, and which balancers use it
+		e.rules = rules
+		-- a balancer that is the fallback of another balancer
 		local is_fallback = {}
-		local fallback_for = {}
-		for i, b in ipairs(info.balancers) do
+		for _, b in ipairs(info.balancers) do
 			if type(b.fallback) == "string" then
 				is_fallback[b.fallback] = true
-				fallback_for[b.fallback] = fallback_for[b.fallback] or {}
-				table.insert(fallback_for[b.fallback], {
-					id = b.id,
-					remarks = uci_get(b.id, "remarks") or b.id,
-					order = order_of[b.id] or (1000000 + i)
-				})
 			end
 		end
 		local function node_of(tag)
@@ -380,7 +382,7 @@ function balancer_status()
 			end
 			return best
 		end
-		for i, b in ipairs(info.balancers) do
+		for _, b in ipairs(info.balancers) do
 			if type(b.tag) == "string" then
 				local out = util.exec(string.format("%s api bi -t 2 --server=127.0.0.1:%d %s 2>&1",
 					util.shellquote(bin), tonumber(info.port), util.shellquote(b.tag))) or ""
@@ -401,8 +403,7 @@ function balancer_status()
 						remarks = uci_get(b.id, "remarks") or b.id,
 						url = api.url("node_config", b.id),
 						fallback = is_fallback[b.id] or false,
-						fallback_for = fallback_for[b.id] or {},
-						order = order_of[b.id] or (1000000 + i),
+						fallback_id = type(b.fallback) == "string" and b.fallback or nil,
 						strategy = b.strategy,
 						current = current
 					}
