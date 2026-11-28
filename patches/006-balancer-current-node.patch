@@ -1,4 +1,4 @@
-From bbbb22c726e36f28362a97618564428e8adbb619 Mon Sep 17 00:00:00 2001
+From 7ecc83b7dabb2a6cfd61700136e03889b2b1fc37 Mon Sep 17 00:00:00 2001
 From: Jackie Han <jackie.han@gmail.com>
 Date: Fri, 30 Oct 2026 21:41:27 +0800
 Subject: [PATCH] luci-app-passwall2: show the node a balancer currently uses
@@ -8,22 +8,24 @@ balancer_status controller endpoint that asks it which node each balancer
 currently picks, and show the result under the Node field on the Main
 page.
 
-The rows follow the order of the rules (default node first, then the
-shunt rules as configured) instead of the order the probes finish in. A
-fallback balancer can be shared by several balancers, so it is shown once
-per balancer that falls back to it, as "<balancer> Fallback: ..." right
-below that balancer. A balancer without a probe result yet is skipped and
-slotted in at its place once the result is there.
+The rows mirror the Shunt Rule table, in the order of the rules instead
+of the order the probes finish in: "Default Node", then "<rule remarks>
+Node" for each rule that is set. A rule that uses a balancer shows the
+node the balancer is really using now, anything else (a single node,
+direct, blackhole, use default node) is shown as the Shunt Rule table
+shows it. A fallback balancer is shown as "<rule remarks> Fallback"
+right below the rule that uses it. A balancer without a probe result yet
+is skipped and slotted in at its place once the result is there.
 ---
- .../luasrc/controller/passwall2.lua           | 90 ++++++++++++++++++
- .../model/cbi/passwall2/client/global.lua     |  2 +
- .../luasrc/passwall2/util_xray.lua            | 31 ++++++
- .../view/passwall2/global/balancer_status.htm | 95 +++++++++++++++++++
- 4 files changed, 218 insertions(+)
+ .../luasrc/controller/passwall2.lua           |  91 ++++++++++++++
+ .../model/cbi/passwall2/client/global.lua     |   2 +
+ .../luasrc/passwall2/util_xray.lua            |  31 +++++
+ .../view/passwall2/global/balancer_status.htm | 119 ++++++++++++++++++
+ 4 files changed, 243 insertions(+)
  create mode 100644 luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm
 
 diff --git a/luci-app-passwall2/luasrc/controller/passwall2.lua b/luci-app-passwall2/luasrc/controller/passwall2.lua
-index 58359b9..123361f 100644
+index 58359b9..6d83cac 100644
 --- a/luci-app-passwall2/luasrc/controller/passwall2.lua
 +++ b/luci-app-passwall2/luasrc/controller/passwall2.lua
 @@ -76,6 +76,7 @@ function index()
@@ -34,13 +36,13 @@ index 58359b9..123361f 100644
  	entry({"admin", "services", appname, "connect_status"}, call("connect_status")).leaf = true
  	entry({"admin", "services", appname, "ping_node"}, call("ping_node")).leaf = true
  	entry({"admin", "services", appname, "urltest_node"}, call("urltest_node")).leaf = true
-@@ -306,6 +307,95 @@ function socks_status()
+@@ -306,6 +307,96 @@ function socks_status()
  	http_write_json(e)
  end
  
 +-- Which node does each balancer of the running main node currently pick (needs xray with RoutingService, see util_xray.lua)
 +function balancer_status()
-+	local e = { running = false, balancers = {} }
++	local e = { running = false, balancers = {}, rules = {} }
 +	local info = jsonParse(fs.readfile(api.TMP_PATH .. "/balancer_info") or "")
 +	local bin = api.get_app_path("xray")
 +	if type(info) == "table" and tonumber(info.port) and type(info.balancers) == "table" and bin and fs.access(bin, "x") then
@@ -48,40 +50,42 @@ index 58359b9..123361f 100644
 +		uci_foreach("nodes", function(n)
 +			node_ids[#node_ids + 1] = n[".name"]
 +		end)
-+		-- display order = the order of the rules (default node first, then the shunt rules as configured), whatever the probe results are
-+		local order_of, order_n = {}, 0
-+		local function add_order(id)
-+			if type(id) == "string" and id ~= "" and not order_of[id] then
-+				order_n = order_n + 1
-+				order_of[id] = order_n
++		-- the rows mirror the rules: the default node first, then the shunt rules as configured, whatever the probe results are
++		-- value = what the rule is set to: _default / _direct / _blackhole or a node id; a rule that is closed (no node) is not in effect and left out
++		local rules = {}
++		local function add_rule(id, name)
++			if type(id) ~= "string" or id == "" then return end
++			local r = { name = name, value = id }
++			if id:sub(1, 1) ~= "_" then
++				local n = uci_get(id)
++				if n and n.protocol == "_balancing" then
++					r.balancer = true
++				else
++					r.text = n and n.remarks or id
++				end
 +			end
++			rules[#rules + 1] = r
 +		end
 +		local main_id = uci_get("@global[0]", "node")
 +		local main = main_id and main_id ~= "" and uci_get(main_id) or nil
 +		if main then
 +			if main.protocol == "_shunt" then
-+				add_order(main.default_node)
++				add_rule(main.default_node or "_direct", nil)
 +				uci_foreach("shunt_rules", function(r)
 +					if r.group == main.shunt_group and r.remarks then
-+						add_order(main[r[".name"]])
++						add_rule(main[r[".name"]], r.remarks)
 +					end
 +				end)
 +			else
-+				add_order(main_id)
++				add_rule(main_id, nil)
 +			end
 +		end
-+		-- a balancer that is the fallback of another balancer, and which balancers use it
++		e.rules = rules
++		-- a balancer that is the fallback of another balancer
 +		local is_fallback = {}
-+		local fallback_for = {}
-+		for i, b in ipairs(info.balancers) do
++		for _, b in ipairs(info.balancers) do
 +			if type(b.fallback) == "string" then
 +				is_fallback[b.fallback] = true
-+				fallback_for[b.fallback] = fallback_for[b.fallback] or {}
-+				table.insert(fallback_for[b.fallback], {
-+					id = b.id,
-+					remarks = uci_get(b.id, "remarks") or b.id,
-+					order = order_of[b.id] or (1000000 + i)
-+				})
 +			end
 +		end
 +		local function node_of(tag)
@@ -94,7 +98,7 @@ index 58359b9..123361f 100644
 +			end
 +			return best
 +		end
-+		for i, b in ipairs(info.balancers) do
++		for _, b in ipairs(info.balancers) do
 +			if type(b.tag) == "string" then
 +				local out = util.exec(string.format("%s api bi -t 2 --server=127.0.0.1:%d %s 2>&1",
 +					util.shellquote(bin), tonumber(info.port), util.shellquote(b.tag))) or ""
@@ -115,8 +119,7 @@ index 58359b9..123361f 100644
 +						remarks = uci_get(b.id, "remarks") or b.id,
 +						url = api.url("node_config", b.id),
 +						fallback = is_fallback[b.id] or false,
-+						fallback_for = fallback_for[b.id] or {},
-+						order = order_of[b.id] or (1000000 + i),
++						fallback_id = type(b.fallback) == "string" and b.fallback or nil,
 +						strategy = b.strategy,
 +						current = current
 +					}
@@ -194,10 +197,10 @@ index 142bc58..6b4ce63 100644
  			tag = "direct",
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm b/luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm
 new file mode 100644
-index 0000000..3ea9807
+index 0000000..826b157
 --- /dev/null
 +++ b/luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm
-@@ -0,0 +1,95 @@
+@@ -0,0 +1,119 @@
 +<%
 +local map = self.map
 +local api = map.api
@@ -210,57 +213,81 @@ index 0000000..3ea9807
 +	(function () {
 +		// This template is rendered before the "Node" option, so the container does not exist yet when the script runs: look it up lazily.
 +		let box = null;
-+		// Labels: the native "Current Node" string, and a plain "Fallback"; joined with the same kind of colon as the translated "Current node: %s" (": " or a full-width colon)
-+		const sep = (<%=jsonc.stringify(translate("Current node: %s"))%>.match(/[:\uFF1A]\s*/) || [": "])[0];
-+		const labelTpl = <%=jsonc.stringify(translate("Current Node"))%> + sep + "%s";
-+		const fallbackTpl = "Fallback" + sep + "%s";
++		// Labels: "Default Node" / "<rule remarks> Node" / "<rule remarks> Fallback", joined with the same kind of colon as the translated "Current node: %s" (": " or a full-width colon)
++		const sep = (<%=jsonc.stringify(translate("Current node: %s"))%>.match(/[:\uFF1A]\s*/) || [": "])[0].replace(/\s+$/, "");
++		// what a rule that is not a balancer shows: the same words as the Node column of the Shunt Rule table
++		const special = {
++			"_default": <%=jsonc.stringify(translate("Use default node"))%>,
++			"_direct": <%=jsonc.stringify(translate("Direct Connection"))%>,
++			"_blackhole": <%=jsonc.stringify(translate("Blackhole (Block)"))%>
++		};
 +
 +		function render(data) {
++			// the rules are only worth showing while the core is running and answering
++			if (!data || !data.running) {
++				while (box.firstChild) box.removeChild(box.firstChild);
++				box.style.display = "none";
++				return;
++			}
++			const all = data.balancers || [];
++			// random / roundRobin pick per connection, so there is no single "current" node; no probe result yet: skipped for now,
++			// it is slotted in at its place once the result is there
++			const usable = function (b) {
++				return b && b.strategy !== "random" && b.strategy !== "roundRobin" && b.current && b.current.length > 0;
++			};
++			const byId = {};
++			all.forEach(function (b) { byId[b.id] = b; });
++			const used = {};
 +			const rows = [];
-+			((data && data.balancers) || []).forEach(function (b, i) {
-+				// random / roundRobin pick per connection, so there is no single "current" node
-+				if (b.strategy === "random" || b.strategy === "roundRobin") return;
-+				// no probe result yet: skip it for now, it is slotted in at its place once the result is there
-+				if (!b.current || b.current.length === 0) return;
-+				if (b.fallback) {
-+					// a fallback balancer may be shared: one row per balancer that falls back to it, right below that balancer
-+					(b.fallback_for || []).forEach(function (p, j) {
-+						rows.push({ b: b, owner: p.remarks || p.id, order: p.order, sub: 1, seq: i * 1000 + j });
-+					});
++			((data && data.rules) || []).forEach(function (r) {
++				const who = r.name || "Default";
++				if (r.balancer) {
++					// a balancer: one level deeper than the Shunt Rule table, the node it is really using now
++					const b = byId[r.value];
++					if (!b) return;
++					used[b.id] = true;
++					if (usable(b)) rows.push({ label: who + " Node", b: b });
++					// and its fallback balancer, right below that rule (also when the rule itself has no result: that is when the fallback matters most)
++					const fb = b.fallback_id && byId[b.fallback_id];
++					if (usable(fb)) rows.push({ label: who + " Fallback", b: fb });
 +				} else {
-+					rows.push({ b: b, order: b.order, sub: 0, seq: i * 1000 });
++					// anything else: as the Shunt Rule table shows it, no link
++					rows.push({ label: who + " Node", text: r.text !== undefined ? r.text : (special[r.value] || r.value) });
 +				}
 +			});
-+			// the order of the rules, not the order in which the probes finish; a fallback row follows the balancer it belongs to
-+			rows.sort(function (x, y) { return (x.order - y.order) || (x.sub - y.sub) || (x.seq - y.seq); });
++			// balancers that no rule uses (a pre-proxy, say): only worth a row of their own if they are not just somebody's fallback
++			all.forEach(function (b) {
++				if (!used[b.id] && !b.fallback && usable(b)) rows.push({ label: (b.remarks || b.id) + " Node", b: b });
++			});
 +			while (box.firstChild) box.removeChild(box.firstChild);
 +			if (rows.length === 0) {
 +				box.style.display = "none";
 +				return;
 +			}
 +			rows.forEach(function (r) {
-+				const b = r.b;
-+				// "<balancer> Fallback: <fallback balancer> -> node" for a fallback row
-+				const parts = (r.owner ? (r.owner + " " + fallbackTpl) : labelTpl).split("%s");
-+				// two columns (label | value) so that the group names line up whatever the label widths are
++				// two columns (label | value) so that the values line up whatever the label widths are
 +				const label = document.createElement("span");
-+				label.textContent = parts[0].replace(/\s+$/, "");
++				label.textContent = r.label + sep;
 +				const value = document.createElement("span");
-+				// the group is what the user edits (the nodes inside it come from subscriptions), so the group name links to its config page
-+				const name = b.remarks || b.id;
-+				if (typeof b.url === "string" && b.url.charAt(0) === "/") {
-+					const a = document.createElement("a");
-+					a.href = b.url;
-+					a.textContent = name;
-+					value.appendChild(a);
++				if (r.b) {
++					// the group is what the user edits (the nodes inside it come from subscriptions), so the group name links to its config page
++					const b = r.b;
++					const name = b.remarks || b.id;
++					if (typeof b.url === "string" && b.url.charAt(0) === "/") {
++						const a = document.createElement("a");
++						a.href = b.url;
++						a.textContent = name;
++						value.appendChild(a);
++					} else {
++						value.appendChild(document.createTextNode(name));
++					}
++					value.appendChild(document.createTextNode(" " + String.fromCharCode(0x2192) + " "));
++					const strong = document.createElement("b");
++					strong.textContent = b.current.map(function (c) { return c.remarks; }).join(", ");
++					value.appendChild(strong);
 +				} else {
-+					value.appendChild(document.createTextNode(name));
++					value.appendChild(document.createTextNode(r.text));
 +				}
-+				value.appendChild(document.createTextNode(" " + String.fromCharCode(0x2192) + " "));
-+				const strong = document.createElement("b");
-+				strong.textContent = b.current.map(function (c) { return c.remarks; }).join(", ");
-+				value.appendChild(strong);
-+				value.appendChild(document.createTextNode(parts.slice(1).join("%s")));
 +				box.appendChild(label);
 +				box.appendChild(value);
 +			});
