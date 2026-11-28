@@ -334,11 +334,40 @@ function balancer_status()
 		uci_foreach("nodes", function(n)
 			node_ids[#node_ids + 1] = n[".name"]
 		end)
-		-- a balancer that is the fallback of another balancer
+		-- display order = the order of the rules (default node first, then the shunt rules as configured), whatever the probe results are
+		local order_of, order_n = {}, 0
+		local function add_order(id)
+			if type(id) == "string" and id ~= "" and not order_of[id] then
+				order_n = order_n + 1
+				order_of[id] = order_n
+			end
+		end
+		local main_id = uci_get("@global[0]", "node")
+		local main = main_id and main_id ~= "" and uci_get(main_id) or nil
+		if main then
+			if main.protocol == "_shunt" then
+				add_order(main.default_node)
+				uci_foreach("shunt_rules", function(r)
+					if r.group == main.shunt_group and r.remarks then
+						add_order(main[r[".name"]])
+					end
+				end)
+			else
+				add_order(main_id)
+			end
+		end
+		-- a balancer that is the fallback of another balancer, and which balancers use it
 		local is_fallback = {}
-		for _, b in ipairs(info.balancers) do
+		local fallback_for = {}
+		for i, b in ipairs(info.balancers) do
 			if type(b.fallback) == "string" then
 				is_fallback[b.fallback] = true
+				fallback_for[b.fallback] = fallback_for[b.fallback] or {}
+				table.insert(fallback_for[b.fallback], {
+					id = b.id,
+					remarks = uci_get(b.id, "remarks") or b.id,
+					order = order_of[b.id] or (1000000 + i)
+				})
 			end
 		end
 		local function node_of(tag)
@@ -351,7 +380,7 @@ function balancer_status()
 			end
 			return best
 		end
-		for _, b in ipairs(info.balancers) do
+		for i, b in ipairs(info.balancers) do
 			if type(b.tag) == "string" then
 				local out = util.exec(string.format("%s api bi -t 2 --server=127.0.0.1:%d %s 2>&1",
 					util.shellquote(bin), tonumber(info.port), util.shellquote(b.tag))) or ""
@@ -372,6 +401,8 @@ function balancer_status()
 						remarks = uci_get(b.id, "remarks") or b.id,
 						url = api.url("node_config", b.id),
 						fallback = is_fallback[b.id] or false,
+						fallback_for = fallback_for[b.id] or {},
+						order = order_of[b.id] or (1000000 + i),
 						strategy = b.strategy,
 						current = current
 					}
