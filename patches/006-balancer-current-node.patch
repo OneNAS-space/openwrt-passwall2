@@ -1,4 +1,4 @@
-From 466b3fe6f28d29f0ea97962e029bea0fef4bb4a5 Mon Sep 17 00:00:00 2001
+From bbbb22c726e36f28362a97618564428e8adbb619 Mon Sep 17 00:00:00 2001
 From: Jackie Han <jackie.han@gmail.com>
 Date: Fri, 30 Oct 2026 21:41:27 +0800
 Subject: [PATCH] luci-app-passwall2: show the node a balancer currently uses
@@ -7,16 +7,23 @@ Expose a loopback-only xray API (RoutingService) on the main node, add a
 balancer_status controller endpoint that asks it which node each balancer
 currently picks, and show the result under the Node field on the Main
 page.
+
+The rows follow the order of the rules (default node first, then the
+shunt rules as configured) instead of the order the probes finish in. A
+fallback balancer can be shared by several balancers, so it is shown once
+per balancer that falls back to it, as "<balancer> Fallback: ..." right
+below that balancer. A balancer without a probe result yet is skipped and
+slotted in at its place once the result is there.
 ---
- .../luasrc/controller/passwall2.lua           | 59 +++++++++++++
+ .../luasrc/controller/passwall2.lua           | 90 ++++++++++++++++++
  .../model/cbi/passwall2/client/global.lua     |  2 +
- .../luasrc/passwall2/util_xray.lua            | 31 +++++++
- .../view/passwall2/global/balancer_status.htm | 85 +++++++++++++++++++
- 4 files changed, 177 insertions(+)
+ .../luasrc/passwall2/util_xray.lua            | 31 ++++++
+ .../view/passwall2/global/balancer_status.htm | 95 +++++++++++++++++++
+ 4 files changed, 218 insertions(+)
  create mode 100644 luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm
 
 diff --git a/luci-app-passwall2/luasrc/controller/passwall2.lua b/luci-app-passwall2/luasrc/controller/passwall2.lua
-index 73d0eb0..36e4ed5 100644
+index 58359b9..123361f 100644
 --- a/luci-app-passwall2/luasrc/controller/passwall2.lua
 +++ b/luci-app-passwall2/luasrc/controller/passwall2.lua
 @@ -76,6 +76,7 @@ function index()
@@ -27,7 +34,7 @@ index 73d0eb0..36e4ed5 100644
  	entry({"admin", "services", appname, "connect_status"}, call("connect_status")).leaf = true
  	entry({"admin", "services", appname, "ping_node"}, call("ping_node")).leaf = true
  	entry({"admin", "services", appname, "urltest_node"}, call("urltest_node")).leaf = true
-@@ -306,6 +307,64 @@ function socks_status()
+@@ -306,6 +307,95 @@ function socks_status()
  	http_write_json(e)
  end
  
@@ -41,11 +48,40 @@ index 73d0eb0..36e4ed5 100644
 +		uci_foreach("nodes", function(n)
 +			node_ids[#node_ids + 1] = n[".name"]
 +		end)
-+		-- a balancer that is the fallback of another balancer
++		-- display order = the order of the rules (default node first, then the shunt rules as configured), whatever the probe results are
++		local order_of, order_n = {}, 0
++		local function add_order(id)
++			if type(id) == "string" and id ~= "" and not order_of[id] then
++				order_n = order_n + 1
++				order_of[id] = order_n
++			end
++		end
++		local main_id = uci_get("@global[0]", "node")
++		local main = main_id and main_id ~= "" and uci_get(main_id) or nil
++		if main then
++			if main.protocol == "_shunt" then
++				add_order(main.default_node)
++				uci_foreach("shunt_rules", function(r)
++					if r.group == main.shunt_group and r.remarks then
++						add_order(main[r[".name"]])
++					end
++				end)
++			else
++				add_order(main_id)
++			end
++		end
++		-- a balancer that is the fallback of another balancer, and which balancers use it
 +		local is_fallback = {}
-+		for _, b in ipairs(info.balancers) do
++		local fallback_for = {}
++		for i, b in ipairs(info.balancers) do
 +			if type(b.fallback) == "string" then
 +				is_fallback[b.fallback] = true
++				fallback_for[b.fallback] = fallback_for[b.fallback] or {}
++				table.insert(fallback_for[b.fallback], {
++					id = b.id,
++					remarks = uci_get(b.id, "remarks") or b.id,
++					order = order_of[b.id] or (1000000 + i)
++				})
 +			end
 +		end
 +		local function node_of(tag)
@@ -58,7 +94,7 @@ index 73d0eb0..36e4ed5 100644
 +			end
 +			return best
 +		end
-+		for _, b in ipairs(info.balancers) do
++		for i, b in ipairs(info.balancers) do
 +			if type(b.tag) == "string" then
 +				local out = util.exec(string.format("%s api bi -t 2 --server=127.0.0.1:%d %s 2>&1",
 +					util.shellquote(bin), tonumber(info.port), util.shellquote(b.tag))) or ""
@@ -79,6 +115,8 @@ index 73d0eb0..36e4ed5 100644
 +						remarks = uci_get(b.id, "remarks") or b.id,
 +						url = api.url("node_config", b.id),
 +						fallback = is_fallback[b.id] or false,
++						fallback_for = fallback_for[b.id] or {},
++						order = order_of[b.id] or (1000000 + i),
 +						strategy = b.strategy,
 +						current = current
 +					}
@@ -93,7 +131,7 @@ index 73d0eb0..36e4ed5 100644
  	local e = {}
  	e.use_time = ""
 diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua
-index 8e69f34..9f79e4a 100644
+index f7d1c9e..4d48efc 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua
 @@ -70,6 +70,7 @@ local doh_validate = function(self, value, t)
@@ -113,10 +151,10 @@ index 8e69f34..9f79e4a 100644
  o.group = {""}
  
 diff --git a/luci-app-passwall2/luasrc/passwall2/util_xray.lua b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
-index bf3d637..5d82f07 100644
+index 142bc58..6b4ce63 100644
 --- a/luci-app-passwall2/luasrc/passwall2/util_xray.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
-@@ -2106,6 +2106,37 @@ function gen_config(var)
+@@ -2149,6 +2149,37 @@ function gen_config(var)
  			}
  		}
  
@@ -156,10 +194,10 @@ index bf3d637..5d82f07 100644
  			tag = "direct",
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm b/luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm
 new file mode 100644
-index 0000000..7a57443
+index 0000000..3ea9807
 --- /dev/null
 +++ b/luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,95 @@
 +<%
 +local map = self.map
 +local api = map.api
@@ -172,28 +210,38 @@ index 0000000..7a57443
 +	(function () {
 +		// This template is rendered before the "Node" option, so the container does not exist yet when the script runs: look it up lazily.
 +		let box = null;
-+		// Labels are the native "Current Node" / "Fallback Node" strings, joined with the same kind of colon as the translated "Current node: %s" (": " or a full-width colon)
++		// Labels: the native "Current Node" string, and a plain "Fallback"; joined with the same kind of colon as the translated "Current node: %s" (": " or a full-width colon)
 +		const sep = (<%=jsonc.stringify(translate("Current node: %s"))%>.match(/[:\uFF1A]\s*/) || [": "])[0];
 +		const labelTpl = <%=jsonc.stringify(translate("Current Node"))%> + sep + "%s";
-+		const fallbackTpl = <%=jsonc.stringify(translate("Fallback Node"))%> + sep + "%s";
++		const fallbackTpl = "Fallback" + sep + "%s";
 +
 +		function render(data) {
 +			const rows = [];
-+			((data && data.balancers) || []).forEach(function (b) {
++			((data && data.balancers) || []).forEach(function (b, i) {
 +				// random / roundRobin pick per connection, so there is no single "current" node
 +				if (b.strategy === "random" || b.strategy === "roundRobin") return;
++				// no probe result yet: skip it for now, it is slotted in at its place once the result is there
 +				if (!b.current || b.current.length === 0) return;
-+				rows.push(b);
++				if (b.fallback) {
++					// a fallback balancer may be shared: one row per balancer that falls back to it, right below that balancer
++					(b.fallback_for || []).forEach(function (p, j) {
++						rows.push({ b: b, owner: p.remarks || p.id, order: p.order, sub: 1, seq: i * 1000 + j });
++					});
++				} else {
++					rows.push({ b: b, order: b.order, sub: 0, seq: i * 1000 });
++				}
 +			});
-+			// the balancer in use first, the fallback one after it
-+			rows.sort(function (x, y) { return (x.fallback ? 1 : 0) - (y.fallback ? 1 : 0); });
++			// the order of the rules, not the order in which the probes finish; a fallback row follows the balancer it belongs to
++			rows.sort(function (x, y) { return (x.order - y.order) || (x.sub - y.sub) || (x.seq - y.seq); });
 +			while (box.firstChild) box.removeChild(box.firstChild);
 +			if (rows.length === 0) {
 +				box.style.display = "none";
 +				return;
 +			}
-+			rows.forEach(function (b) {
-+				const parts = (b.fallback ? fallbackTpl : labelTpl).split("%s");
++			rows.forEach(function (r) {
++				const b = r.b;
++				// "<balancer> Fallback: <fallback balancer> -> node" for a fallback row
++				const parts = (r.owner ? (r.owner + " " + fallbackTpl) : labelTpl).split("%s");
 +				// two columns (label | value) so that the group names line up whatever the label widths are
 +				const label = document.createElement("span");
 +				label.textContent = parts[0].replace(/\s+$/, "");
@@ -247,4 +295,3 @@ index 0000000..7a57443
 +</script>
 -- 
 2.43.0
-
