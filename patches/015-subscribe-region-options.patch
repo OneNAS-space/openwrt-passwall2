@@ -68,7 +68,7 @@ diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe
 diff --git a/luci-app-passwall2/luasrc/controller/passwall2.lua b/luci-app-passwall2/luasrc/controller/passwall2.lua
 --- a/luci-app-passwall2/luasrc/controller/passwall2.lua
 +++ b/luci-app-passwall2/luasrc/controller/passwall2.lua
-@@ -617,7 +617,8 @@
+@@ -649,7 +649,8 @@
  			end
  		end)
  		if (uci_get(w, "add_mode") or "0") == "2" then
