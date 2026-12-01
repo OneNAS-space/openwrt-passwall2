@@ -34,7 +34,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  						removeNodesSet[v.currentNode[".name"]] = true
  					end
  				end
-@@ -1965,7 +1965,7 @@
+@@ -1962,7 +1962,7 @@
  			end
  		else
  			if config.currentNode and config.currentNode.add_mode == "2" then
@@ -43,7 +43,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  					if config.delete then
  						config.delete(config)
  					elseif config.set then
-@@ -1977,7 +1977,7 @@
+@@ -1974,7 +1974,7 @@
  	end
  	uci_foreach("nodes", function(node)
  		if node.add_mode == "2" then
@@ -52,7 +52,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  				uci_del(node['.name'])
  			end
  		end
-@@ -2032,7 +2032,7 @@
+@@ -2028,7 +2028,7 @@
  			for index, node in pairs(nodes) do
  				if config.currentNode.type and config.currentNode.remarks and config.currentNode.address and config.currentNode.port then
  					if node.type and node.remarks and node.address and node.port then
@@ -61,7 +61,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  							if config.log == nil or config.log == true then
  								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("First Matching node:") .. " " .. node.remarks)
  							end
-@@ -2048,7 +2048,7 @@
+@@ -2044,7 +2044,7 @@
  			for index, node in pairs(nodes) do
  				if config.currentNode.type and config.currentNode.address and config.currentNode.port then
  					if node.type and node.address and node.port then
@@ -70,7 +70,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  							if config.log == nil or config.log == true then
  								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Second Matching node:") .. " " .. node.remarks)
  							end
-@@ -2064,7 +2064,7 @@
+@@ -2061,7 +2061,7 @@
  			for index, node in pairs(nodes) do
  				if config.currentNode.address and config.currentNode.port then
  					if node.address and node.port then
@@ -79,7 +79,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  							if config.log == nil or config.log == true then
  								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Third Matching node:") .. " " .. node.remarks)
  							end
-@@ -2080,7 +2080,7 @@
+@@ -2077,7 +2077,7 @@
  			for index, node in pairs(nodes) do
  				if config.currentNode.address then
  					if node.address then
@@ -88,7 +88,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  							if config.log == nil or config.log == true then
  								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Fourth Matching node:") .. " " .. node.remarks)
  							end
-@@ -2096,7 +2096,7 @@
+@@ -2093,7 +2093,7 @@
  			for index, node in pairs(nodes) do
  				if config.currentNode.remarks then
  					if node.remarks then
