@@ -189,12 +189,35 @@ jobs:
               print("Successfully cleaned LUCI_DEPENDS")
           EOF
 
-
       - name: Apply custom patches (patches/*.patch, in filename order)
         run: |
           set -e
           export LC_ALL=C
           shopt -s nullglob
+
+          # Regenerate a patch from the tree, keeping its description header.
+          # The index holds the tree as it was before this patch, so `git diff`
+          # (working tree vs index) is exactly the change made by this patch.
+          refresh_patch() {
+            local pf="$1" tmp vout
+            tmp=$(mktemp)
+            # Header = everything before the first diff ("diff --git ..." or "--- a/...").
+            awk '/^diff --git |^--- [^ ]/ {exit} {print}' "$pf" > "$tmp"
+            # Files created by the patch are untracked; make them visible to git diff.
+            git ls-files -z --others --exclude-standard -- "$UPSTREAM_PATH" | xargs -0 -r git add -N --
+            git -c core.quotepath=off diff --no-color --no-ext-diff --no-renames \
+              --src-prefix=a/ --dst-prefix=b/ -- "$UPSTREAM_PATH" >> "$tmp"
+            # Verify: the refreshed patch must match the current tree exactly (no offset, no fuzz).
+            if vout=$(patch -p1 -R --dry-run --batch < "$tmp" 2>&1) && ! grep -qE 'offset|fuzz' <<<"$vout"; then
+              cp "$tmp" "$pf"
+              rm -f "$tmp"
+              return 0
+            fi
+            echo "⚠️ Refreshed $pf failed verification, the original file is kept:"
+            echo "$vout"
+            rm -f "$tmp"
+            return 1
+          }
 
           # Every $PATCH_DIR/*.patch is applied, sorted by filename (C locale): 001-xxx.patch, 002-xxx.patch ...
           patch_files=("$PATCH_DIR"/*.patch)
@@ -203,6 +226,7 @@ jobs:
             exit 1
           fi
 
+          refreshed=()
           for patch_file in "${patch_files[@]}"; do
             echo ""
             echo "🔎 Detecting the patch status: $patch_file ..."
@@ -216,17 +240,32 @@ jobs:
 
             # 2. Otherwise, test whether the patch can be applied cleanly.
             if patch -p1 --dry-run --silent < "$patch_file" >/dev/null 2>&1; then
+              # Snapshot the tree before this patch into the index.
+              git add -A -- "$UPSTREAM_PATH"
               echo "🩹 Applying patch: $patch_file ..."
-              patch --batch --no-backup-if-mismatch -p1 < "$patch_file"
+              out=$(patch --batch --no-backup-if-mismatch -p1 < "$patch_file" 2>&1)
+              echo "$out"
               echo "✅ $(basename "$patch_file") applied successfully!"
+
+              # 3. Applied with offset/fuzz: regenerate it so the line numbers match upstream again.
+              if grep -qE '\(offset -?[0-9]+ lines?\)|with fuzz' <<<"$out"; then
+                echo "♻️ Line numbers drifted, refreshing $patch_file ..."
+                if refresh_patch "$patch_file"; then
+                  refreshed+=("$(basename "$patch_file")")
+                  echo "✨ $(basename "$patch_file") refreshed."
+                fi
+              fi
             else
-              # 3. Neither applied nor applicable: the upstream code has changed too much and the patch is invalid.
+              # 4. Neither applied nor applicable: the upstream code has changed too much and the patch is invalid.
               echo "❌ Critical Error: $patch_file is neither already applied nor cleanly applicable (upstream structure may have changed)."
               exit 1
             fi
           done
 
-          # 4. Defensive cleaning: remove any .orig or .rej junk files that may have been generated
+          # List of refreshed patches, used by the commit step.
+          printf '%s\n' "${refreshed[@]}" | sed '/^$/d' > /tmp/refreshed_patches.txt
+
+          # 5. Defensive cleaning: remove any .orig or .rej junk files that may have been generated
           find . -path ./.git -prune -o \( -name "*.orig" -o -name "*.rej" \) -type f -exec rm -f {} +
 
       - name: Override PKG_RELEASE (manual run only)
@@ -250,5 +289,9 @@ jobs:
             echo "No modification changes detected on main branch."
             exit 0
           fi
-          git commit -q -m "[Patched] $SYNC_COMMIT_MSG"
+          MSG="[Patched] $SYNC_COMMIT_MSG"
+          if [ -s /tmp/refreshed_patches.txt ]; then
+            MSG=$(printf '%s\n\n===== Refreshed patches (line numbers re-synced) =====\n%s\n' "$MSG" "$(cat /tmp/refreshed_patches.txt)")
+          fi
+          git commit -q -m "$MSG"
           git push origin HEAD:main
