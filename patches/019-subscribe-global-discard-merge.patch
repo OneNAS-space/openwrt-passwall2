@@ -1,0 +1,48 @@
+Subject: [PATCH] subscribe: add the global discard list to a subscription's own discard list
+
+A subscription that has its own filter mode (1, 3 or 4) used to ignore the global Discard List.
+Now the global discard list is added to the subscription's own one, but only when the global mode
+also uses a discard list (1, 3 or 4), so words left over from an earlier mode never apply.
+Keep lists are not merged. Modes 0, 2 and 5 (or unset) behave as before.
+---
+diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
+index 022f257..067733a 100755
+--- a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
++++ b/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
+@@ -109,13 +109,35 @@ local core_has = {
+ 	["sing-box"] = has_singbox,
+ 	["shadowsocks-rust"] = has_ss_rust,
+ }
++-- Modes that use the discard list: 1 (discard), 3 (discard, keep list first), 4 (keep list, discard first).
++local function uses_discard_list(mode)
++	return mode == "1" or mode == "3" or mode == "4"
++end
++
+ -- Prepare once per subscription; mode 5 or an unset mode inherits the global filter.
++-- A subscription that has its own mode keeps its own lists, but its discard list is added to the
++-- global discard list, provided the global mode itself uses a discard list. The global discard list
++-- is ignored when the global mode does not use it (it can still hold words from an earlier mode).
++-- Keep lists are never merged: a larger keep list would let more nodes through.
+ local function prepare_keyword_filter(sub_cfg)
+ 	local mode = sub_cfg and sub_cfg.filter_keyword_mode
+ 	if mode == "0" or mode == "1" or mode == "2" or mode == "3" or mode == "4" then
++		local discard_list = split_filter_keywords(sub_cfg.filter_discard_list)
++		if uses_discard_list(mode) and uses_discard_list(DEFAULT_FILTER_KEYWORD.mode) then
++			local merged, seen = {}, {}
++			for _, list in ipairs({DEFAULT_FILTER_KEYWORD.discard_list, discard_list}) do
++				for _, keyword in ipairs(list) do
++					if not seen[keyword] then
++						seen[keyword] = true
++						merged[#merged + 1] = keyword
++					end
++				end
++			end
++			discard_list = merged
++		end
+ 		return {
+ 			mode = mode,
+-			discard_list = split_filter_keywords(sub_cfg.filter_discard_list),
++			discard_list = discard_list,
+ 			keep_list = split_filter_keywords(sub_cfg.filter_keep_list)
+ 		}
+ 	end
