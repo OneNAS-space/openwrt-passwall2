@@ -52,7 +52,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  				uci_del(node['.name'])
  			end
  		end
-@@ -2028,7 +2028,7 @@
+@@ -2033,7 +2033,7 @@
  			for index, node in pairs(nodes) do
  				if config.currentNode.type and config.currentNode.remarks and config.currentNode.address and config.currentNode.port then
  					if node.type and node.remarks and node.address and node.port then
