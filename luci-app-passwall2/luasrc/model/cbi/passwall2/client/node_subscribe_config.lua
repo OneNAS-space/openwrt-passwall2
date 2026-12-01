@@ -171,7 +171,31 @@ o = s:option(DynamicList, "filter_discard_list", translate("Discard List"))
 o:depends("filter_keyword_mode", "1")
 o:depends("filter_keyword_mode", "3")
 o:depends("filter_keyword_mode", "4")
-o.description = translate("Inherits the global discard list by default and appends the local discard list to it.")
+local function global_discard_description()
+	-- Show the global discard list this one is added to (read the same way subscribe.lua does).
+	local util = require "luci.util"
+	local gmode = api.uci_get_c("@global_subscribe[0]", "filter_keyword_mode")
+	local gwords = api.uci_get_c("@global_subscribe[0]", "filter_discard_list")
+	if type(gwords) == "string" then gwords = { gwords } end
+	local current
+	if gmode ~= "1" and gmode ~= "3" and gmode ~= "4" then
+		current = translate("not in use, the global mode does not use a discard list")
+	elseif type(gwords) ~= "table" or #gwords == 0 then
+		current = translate("empty")
+	else
+		local shown = {}
+		for i = 1, math.min(#gwords, 30) do
+			shown[#shown + 1] = "<code>" .. util.pcdata(gwords[i]) .. "</code>"
+		end
+		current = table.concat(shown, " ")
+		if #gwords > 30 then
+			current = current .. " " .. translatef("... and %d more", #gwords - 30)
+		end
+	end
+	return translate("Added to the global discard list when the global mode uses one.") .. "<br>" ..
+		translate("Current global discard list:") .. " " .. current
+end
+o.description = global_discard_description()
 
 o = s:option(DynamicList, "filter_keep_list", translate("Keep List"))
 o:depends("filter_keyword_mode", "2")
