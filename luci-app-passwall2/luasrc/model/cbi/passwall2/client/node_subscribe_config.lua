@@ -171,6 +171,7 @@ o = s:option(DynamicList, "filter_discard_list", translate("Discard List"))
 o:depends("filter_keyword_mode", "1")
 o:depends("filter_keyword_mode", "3")
 o:depends("filter_keyword_mode", "4")
+o.description = translate("Inherits the global discard list by default and appends the local discard list to it.")
 
 o = s:option(DynamicList, "filter_keep_list", translate("Keep List"))
 o:depends("filter_keyword_mode", "2")
