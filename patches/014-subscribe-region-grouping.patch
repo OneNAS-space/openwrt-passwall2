@@ -25,7 +25,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  
  -- these global functions are accessed all the time by the event handler
  -- so caching them is worth the effort
-@@ -1950,7 +1950,7 @@
+@@ -1947,7 +1947,7 @@
  			local removeNodesSet = {}
  			for k, v in pairs(config.currentNodes) do
  				if v.currentNode and v.currentNode.add_mode == "2" then
