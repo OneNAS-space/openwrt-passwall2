@@ -25,7 +25,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  
  -- these global functions are accessed all the time by the event handler
  -- so caching them is worth the effort
-@@ -1947,7 +1947,7 @@
+@@ -1947,7 +1950,7 @@
  			local removeNodesSet = {}
  			for k, v in pairs(config.currentNodes) do
  				if v.currentNode and v.currentNode.add_mode == "2" then
@@ -34,7 +34,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  						removeNodesSet[v.currentNode[".name"]] = true
  					end
  				end
-@@ -1962,7 +1962,7 @@
+@@ -1962,7 +1965,7 @@
  			end
  		else
  			if config.currentNode and config.currentNode.add_mode == "2" then
@@ -43,7 +43,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  					if config.delete then
  						config.delete(config)
  					elseif config.set then
-@@ -1974,7 +1974,7 @@
+@@ -1974,7 +1977,7 @@
  	end
  	uci_foreach("nodes", function(node)
  		if node.add_mode == "2" then
@@ -52,7 +52,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  				uci_del(node['.name'])
  			end
  		end
-@@ -2028,7 +2028,7 @@
+@@ -2029,7 +2032,7 @@
  			for index, node in pairs(nodes) do
  				if config.currentNode.type and config.currentNode.remarks and config.currentNode.address and config.currentNode.port then
  					if node.type and node.remarks and node.address and node.port then
@@ -61,7 +61,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  							if config.log == nil or config.log == true then
  								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("First Matching node:") .. " " .. node.remarks)
  							end
-@@ -2044,7 +2044,7 @@
+@@ -2045,7 +2048,7 @@
  			for index, node in pairs(nodes) do
  				if config.currentNode.type and config.currentNode.address and config.currentNode.port then
  					if node.type and node.address and node.port then
@@ -70,7 +70,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  							if config.log == nil or config.log == true then
  								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Second Matching node:") .. " " .. node.remarks)
  							end
-@@ -2061,7 +2061,7 @@
+@@ -2061,7 +2064,7 @@
  			for index, node in pairs(nodes) do
  				if config.currentNode.address and config.currentNode.port then
  					if node.address and node.port then
@@ -79,7 +79,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  							if config.log == nil or config.log == true then
  								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Third Matching node:") .. " " .. node.remarks)
  							end
-@@ -2077,7 +2077,7 @@
+@@ -2077,7 +2080,7 @@
  			for index, node in pairs(nodes) do
  				if config.currentNode.address then
  					if node.address then
@@ -88,7 +88,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  							if config.log == nil or config.log == true then
  								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Fourth Matching node:") .. " " .. node.remarks)
  							end
-@@ -2093,7 +2093,7 @@
+@@ -2093,7 +2096,7 @@
  			for index, node in pairs(nodes) do
  				if config.currentNode.remarks then
  					if node.remarks then
@@ -97,7 +97,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  							if config.log == nil or config.log == true then
  								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Fifth Matching node:") .. " " .. node.remarks)
  							end
-@@ -2169,7 +2169,8 @@
+@@ -2166,7 +2169,8 @@
  	if manual == 0 and next(group) then
  		uci_foreach("nodes", function(node)
  			-- Do not delete nodes if no new nodes are found or nodes were manually imported...
@@ -107,7 +107,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  				uci_del(node['.name'])
  			end
  		end)
-@@ -2251,6 +2251,8 @@
+@@ -2247,6 +2251,8 @@
  				if type(value) == "number" then value = value .. "" end
  				values[key] = #value > 0 and value or nil
  			end
@@ -116,7 +116,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  			-- Create each node with one values table; both ubus and native UCI support this interface.
  			uci:section(c_config, "nodes", api.gen_random_char(), values)
  		end
-@@ -2470,6 +2470,11 @@
+@@ -2464,6 +2470,11 @@
  						local doh = protocol == "https" and value.domain_resolver_dns_https or ""
  						md5_content = md5_content .. jsonStringify({protocol, dns or "", doh or ""})
  					end
@@ -128,7 +128,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  					local new_md5 = #parsed_nodes > 0 and api.md5_string(md5_content) or ""
  					-- Skip rewriting nodes only when both nodes and effective DNS are unchanged.
  					if not manual_sub and new_md5 ~= "" and old_md5 == new_md5 then
-@@ -2508,6 +2508,7 @@
+@@ -2497,6 +2508,7 @@
  			end
  		end
  		local nodes_changed = update_node(0)
@@ -136,7 +136,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
  		local info_changed = update_subscribe_info()
  		-- Save nodes, references and their MD5 in the same commit.
  		for _, result in ipairs(nodeResult) do
-@@ -2515,6 +2515,7 @@
+@@ -2503,6 +2515,7 @@
  			uci_set(result.sub_cfg[".name"], "md5", result.md5)
  		end
  		if nodes_changed or next(info_changed) then
