@@ -36,7 +36,7 @@ index 142bc58d..fb8cc8f7 100644
  local function get_log_level(s)
  	if s == "warn" then s = "warning" end
  	return s
-@@ -1869,6 +1886,16 @@ function gen_config(var)
+@@ -1889,6 +1889,16 @@ function gen_config(var)
  					sockopt = { dialerProxy = "direct" }
  				}
  			}
