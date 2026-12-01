@@ -1,0 +1,22 @@
+From dc21a985218e1643defceb157146384afeb59e89 Mon Sep 17 00:00:00 2001
+From: Jackie Han <jackie.han@gmail.com>
+Date: Tue, 1 Dec 2026 14:53:22 +0800
+Subject: [PATCH] Add description to filter_discard_list option
+
+Added description for the discard list option.
+---
+ .../luasrc/model/cbi/passwall2/client/node_subscribe_config.lua  | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
+index 2d5f594b..68494da4 100644
+--- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
++++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
+@@ -169,6 +169,7 @@ o = s:option(DynamicList, "filter_discard_list", translate("Discard List"))
+ o:depends("filter_keyword_mode", "1")
+ o:depends("filter_keyword_mode", "3")
+ o:depends("filter_keyword_mode", "4")
++o.description = translate("Inherits the global discard list by default and appends the local discard list to it.")
+ 
+ o = s:option(DynamicList, "filter_keep_list", translate("Keep List"))
+ o:depends("filter_keyword_mode", "2")
