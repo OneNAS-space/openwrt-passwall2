@@ -157,7 +157,7 @@ diff --git a/luci-app-passwall2/luasrc/passwall2/util_xray.lua b/luci-app-passwa
 index 142bc58..6b4ce63 100644
 --- a/luci-app-passwall2/luasrc/passwall2/util_xray.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
-@@ -2149,6 +2149,37 @@ function gen_config(var)
+@@ -2152,6 +2152,37 @@ function gen_config(var)
  			}
  		}
  
