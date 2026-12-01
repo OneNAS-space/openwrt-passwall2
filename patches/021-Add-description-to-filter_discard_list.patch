@@ -1,22 +1,40 @@
-From dc21a985218e1643defceb157146384afeb59e89 Mon Sep 17 00:00:00 2001
-From: Jackie Han <jackie.han@gmail.com>
-Date: Tue, 1 Dec 2026 14:53:22 +0800
-Subject: [PATCH] Add description to filter_discard_list option
+Subject: [PATCH] node_subscribe_config: show the current global discard list under the subscription Discard List
 
-Added description for the discard list option.
+The description tells that the list is added to the global discard list when the global mode uses one,
+and shows the words currently stored there as highlighted <code> items (HTML-escaped, at most 30),
+or why it is not in use.
 ---
- .../luasrc/model/cbi/passwall2/client/node_subscribe_config.lua  | 1 +
- 1 file changed, 1 insertion(+)
-
-diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
-index 2d5f594b..68494da4 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
-@@ -171,6 +171,7 @@ o = s:option(DynamicList, "filter_discard_list", translate("Discard List"))
+@@ -171,6 +171,31 @@
  o:depends("filter_keyword_mode", "1")
  o:depends("filter_keyword_mode", "3")
  o:depends("filter_keyword_mode", "4")
-+o.description = translate("Inherits the global discard list by default and appends the local discard list to it.")
++local function global_discard_description()
++	-- Show the global discard list this one is added to (read the same way subscribe.lua does).
++	local util = require "luci.util"
++	local gmode = api.uci_get_c("@global_subscribe[0]", "filter_keyword_mode")
++	local gwords = api.uci_get_c("@global_subscribe[0]", "filter_discard_list")
++	if type(gwords) == "string" then gwords = { gwords } end
++	local current
++	if gmode ~= "1" and gmode ~= "3" and gmode ~= "4" then
++		current = translate("not in use, the global mode does not use a discard list")
++	elseif type(gwords) ~= "table" or #gwords == 0 then
++		current = translate("empty")
++	else
++		local shown = {}
++		for i = 1, math.min(#gwords, 30) do
++			shown[#shown + 1] = "<code>" .. util.pcdata(gwords[i]) .. "</code>"
++		end
++		current = table.concat(shown, " ")
++		if #gwords > 30 then
++			current = current .. " " .. translatef("... and %d more", #gwords - 30)
++		end
++	end
++	return translate("Added to the global discard list when the global mode uses one.") .. "<br>" ..
++		translate("Current global discard list:") .. " " .. current
++end
++o.description = global_discard_description()
  
  o = s:option(DynamicList, "filter_keep_list", translate("Keep List"))
  o:depends("filter_keyword_mode", "2")
