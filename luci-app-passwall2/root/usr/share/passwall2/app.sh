@@ -1091,6 +1091,8 @@ get_config() {
 	PROXY_IPV6=$(config_n_get @global_forwarding[0] ipv6_tproxy 0)
 	DIRECT_DNS_QUERY_STRATEGY=$(config_n_get @global[0] direct_dns_query_strategy UseIP)
 
+	# Remember the network this start is based on, so that changes can be detected later.
+	set_cache_var "NET_FP" "$(net_fingerprint)"
 	get_direct_dns
 	# nslookup uses UDP; TCP direct DNS remains configured for the proxy cores.
 	if [ "$DIRECT_DNS_PROTO" = "udp" ]; then

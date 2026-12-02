@@ -5,18 +5,22 @@
 
 . /usr/share/passwall2/utils.sh
 
-[ -f "${LOCK_PATH}/${CONFIG}_ready.lock" ] || exit 0
-[ "$(get_cache_var "ENABLED_DEFAULT_ACL")" = "1" ] || [ "$(get_cache_var "ENABLED_ACLS")" = "1" ] || exit 0
-
 default_device=$(ip route show default 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); break } exit }')
 default6_device=$(ip -6 route show default 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); break } exit }')
 [ "$default_device" = "$DEVICE" ] || [ "$default6_device" = "$DEVICE" ] || exit 0
 
 if [ "$ACTION" = "ifupdate" ]; then
+	# While booting, the WAN sets are refreshed by the boot process after the start.
+	[ -f "${LOCK_PATH}/${CONFIG}_ready.lock" ] || exit 0
+	transparent_proxy_running || exit 0
 	USE_TABLES=$(get_cache_var "USE_TABLES")
 	[ -n "$USE_TABLES" ] && { "${APP_PATH}/${USE_TABLES}.sh" update_wan_sets >/dev/null 2>&1 & }
 	exit 0
 fi
+
+# Booting: the boot process restarts once more after its start if needed.
+defer_net_event && exit 0
+transparent_proxy_running || exit 0
 
 mkdir -p "$LOCK_PATH" || {
 	logger -p err -t network -s "${CONFIG}: cannot create lock directory $LOCK_PATH"
@@ -28,12 +32,21 @@ mkdir -p "$LOCK_PATH" || {
 		logger -p err -t network -s "${CONFIG}: cannot open ifup lock"
 		exit 1
 	}
-	flock -xn 9 || exit 0
+	# A worker is already running: let it restart once more instead of dropping this event.
+	flock -xn 9 || { touch "$NET_PENDING_FILE"; exit 0; }
 
 	# Keep this lock file: removing it would allow locks on different inodes.
 	# The worker holds the lock until restart returns; children must not inherit it.
-	logger -p notice -t network -s "${CONFIG}: restart when $INTERFACE ifup" 9>&-
-	"/etc/init.d/${CONFIG}" restart 9>&-
+	n=0
+	while :; do
+		rm -f "$NET_PENDING_FILE"
+		# Interfaces that come up together (wan, wan6, ...) end in one restart.
+		sleep 2
+		logger -p notice -t network -s "${CONFIG}: restart when $INTERFACE ifup" 9>&-
+		"/etc/init.d/${CONFIG}" restart 9>&-
+		n=$((n + 1))
+		[ -f "$NET_PENDING_FILE" ] && [ "$n" -lt 3 ] || break
+	done
 ) </dev/null >/dev/null 2>&1 &
 
 exit 0

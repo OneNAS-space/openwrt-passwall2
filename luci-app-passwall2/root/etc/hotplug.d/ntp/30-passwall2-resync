@@ -13,10 +13,11 @@ offset=${offset%.*}
 NTP_LOCK_FILE="${LOCK_PATH}/${CONFIG}_ntp.lock"
 [ -f "${NTP_LOCK_FILE}" ] && exit 0
 
-([ "$(get_cache_var "ENABLED_DEFAULT_ACL")" = "1" ] || [ "$(get_cache_var "ENABLED_ACLS")" = "1" ]) && [ -f ${LOCK_PATH}/${CONFIG}_ready.lock ] && {
+# Booting: the boot process restarts once more after its start if needed.
+defer_net_event && exit 0
+transparent_proxy_running || exit 0
 
-	echo $$ > ${NTP_LOCK_FILE}
+echo $$ > ${NTP_LOCK_FILE}
 
-	/etc/init.d/${CONFIG} restart >/dev/null 2>&1 &
-	logger -p notice -t network -s "${CONFIG}: restart after NTP time step (${offset}s)"
-}
+/etc/init.d/${CONFIG} restart >/dev/null 2>&1 &
+logger -p notice -t network -s "${CONFIG}: restart after NTP time step (${offset}s)"

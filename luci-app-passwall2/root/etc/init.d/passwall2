@@ -26,13 +26,32 @@ unset_lock() {
 
 boot_func() {
 	rm -f ${LOCK_PATH}/${CONFIG}_ready.lock
-	local delay=$(uci -q get ${CONFIG}.@global_delay[0].start_delay || echo 1)
-	if [ "$delay" -gt 0 ]; then
-		log_i18n 0 "Start after a delay of %s seconds!" "${delay}"
-		sleep $delay
+	# start_delay is the longest time to wait for the network; the start begins as soon as it is ready.
+	local timeout=$(uci -q get ${CONFIG}.@global_delay[0].start_delay)
+	case "$timeout" in
+		''|*[!0-9]*) timeout=60 ;;
+	esac
+	if [ "$timeout" -gt 0 ]; then
+		if wait_network_ready "$timeout"; then
+			log_i18n 0 "The network is ready, starting."
+		else
+			log_i18n 0 "The network is still not ready after %s seconds, starting anyway." "${timeout}"
+		fi
 	fi
+	# Changes up to here are already part of the state the start below reads.
+	rm -f "$NET_PENDING_FILE"
 	restart boot || return 1
 	touch ${LOCK_PATH}/${CONFIG}_ready.lock
+	transparent_proxy_running || return 0
+	# The hotplug scripts leave changes made while starting to us; net_changed also catches those without an event.
+	if [ -f "$NET_PENDING_FILE" ] || net_changed; then
+		rm -f "$NET_PENDING_FILE"
+		log_i18n 0 "The network or the system time changed while starting, restarting."
+		restart
+	else
+		local use_tables=$(get_cache_var "USE_TABLES")
+		[ -n "$use_tables" ] && "${APP_PATH}/${use_tables}.sh" update_wan_sets >/dev/null 2>&1
+	fi
 }
 
 boot() {

@@ -420,6 +420,62 @@ kill_all() {
 	kill -9 $(pidof "$@") >/dev/null 2>&1
 }
 
+# Set by the hotplug scripts when the network or the system time changes while PassWall2 is
+# starting; the boot process (or the running ifup worker) restarts once more afterwards.
+NET_PENDING_FILE=${LOCK_PATH}/${CONFIG}_net_pending
+
+# The network state start() reads: default routes (with their devices) and upstream DNS.
+net_fingerprint() {
+	local routes dev
+	routes=$({ ip -4 route show default; ip -6 route show default; } 2>/dev/null | sed -E 's/ expires [0-9]+sec//')
+	{
+		echo "$routes"
+		# A re-created device (e.g. PPPoE redial) gets a new ifindex even if the name is the same.
+		for dev in $(echo "$routes" | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1) }' | sort -u); do
+			echo "$dev $(cat "/sys/class/net/$dev/ifindex" 2>/dev/null)"
+		done
+		cat /tmp/resolv.conf.d/resolv.conf.auto /tmp/resolv.conf.auto 2>/dev/null
+		uci -q get dhcp.@dnsmasq[0].server
+	} | md5sum | cut -d ' ' -f 1
+}
+
+# True when the network differs from the one the running instance was started with.
+net_changed() {
+	local old=$(get_cache_var "NET_FP")
+	[ -n "$old" ] && [ "$old" != "$(net_fingerprint)" ]
+}
+
+# Wait until there is a default route and an upstream DNS server, at most $1 seconds.
+wait_network_ready() {
+	local timeout=${1:-60} waited=0 _wan
+	while :; do
+		network_flush_cache
+		if network_find_wan _wan || network_find_wan6 _wan; then
+			# Upstream servers set in dnsmasq (entries with a "/" are per-domain servers).
+			[ -n "$(uci -q get dhcp.@dnsmasq[0].server | tr ' ' '\n' | grep -v '/')" ] && return 0
+			grep -qs '^nameserver' /tmp/resolv.conf.d/resolv.conf.auto /tmp/resolv.conf.auto && return 0
+		fi
+		[ "$waited" -ge "$timeout" ] && return 1
+		sleep 1
+		waited=$((waited + 1))
+	done
+}
+
+transparent_proxy_running() {
+	[ "$(get_cache_var "ENABLED_DEFAULT_ACL")" = "1" ] || [ "$(get_cache_var "ENABLED_ACLS")" = "1" ]
+}
+
+# For the hotplug scripts: while PassWall2 is not ready (booting), leave the event to the boot
+# process. Returns 0 if the event was deferred, 1 if PassWall2 is ready and the caller handles it.
+defer_net_event() {
+	[ -f "${LOCK_PATH}/${CONFIG}_ready.lock" ] && return 1
+	mkdir -p "$LOCK_PATH"
+	touch "$NET_PENDING_FILE"
+	# Check again: the boot process creates ready.lock first and only then looks at the pending file.
+	[ -f "${LOCK_PATH}/${CONFIG}_ready.lock" ] && return 1
+	return 0
+}
+
 get_wan_ips() {
 	local family="$1"
 	local NET_ADDR

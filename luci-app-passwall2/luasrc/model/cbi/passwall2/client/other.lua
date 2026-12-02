@@ -20,8 +20,10 @@ o.default = 1
 o.rmempty = false
 
 ---- Delay Start
-o = s:option(Value, "start_delay", translate("Delay Start"), translate("Units:seconds"))
-o.default = "1"
+o = s:option(Value, "start_delay", translate("Delay Start"),
+	translate("Maximum time to wait at boot for the network (default route and upstream DNS). PassWall2 starts as soon as the network is ready; 0 means no waiting.") .. " " .. translate("Units:seconds"))
+o.default = "60"
+o.datatype = "uinteger"
 o.rmempty = true
 
 for index, value in ipairs({"stop", "start", "restart"}) do
