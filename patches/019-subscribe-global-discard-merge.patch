@@ -14,6 +14,7 @@ index 022f257..067733a 100755
  	["shadowsocks-rust"] = has_ss_rust,
  }
 +-- Modes that use the discard list: 1 (discard), 3 (discard, keep list first), 4 (keep list, discard first).
++-- Keep in sync with global_discard_description() in node_subscribe_config.lua, which shows the same rule.
 +local function uses_discard_list(mode)
 +	return mode == "1" or mode == "3" or mode == "4"
 +end
