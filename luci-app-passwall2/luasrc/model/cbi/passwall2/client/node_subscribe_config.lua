@@ -22,6 +22,7 @@ local trojan_type = {}
 local vmess_type = {}
 local vless_type = {}
 local hysteria2_type = {}
+local other_type = {}
 local xray_version = api.get_app_version("xray")
 if has_ss_rust then
 	local s = "shadowsocks-rust"
@@ -34,6 +35,7 @@ if has_singbox then
 	table.insert(vmess_type, s)
 	table.insert(vless_type, s)
 	table.insert(hysteria2_type, s)
+	table.insert(other_type, s)
 end
 if has_xray then
 	local s = "xray"
@@ -41,6 +43,7 @@ if has_xray then
 	table.insert(ss_type, s)
 	table.insert(vmess_type, s)
 	table.insert(vless_type, s)
+	table.insert(other_type, s)
 	if api.compare_versions(xray_version, ">=", "26.1.13") then
 		table.insert(hysteria2_type, s)
 	end
@@ -86,8 +89,10 @@ o.write = function(self, section, value)
 	local old = m:get(section, self.option) or ""
 	if old ~= value then
 		m:foreach("nodes", function(e)
-			if e["group"] and e["group"]:lower() == old:lower() then
-				self.map:set(e[".name"], "group", value)
+			-- Nodes in a region group keep the name of their subscription in sub_src.
+			local field = (e["sub_src"] and e["sub_src"] ~= "") and "sub_src" or "group"
+			if e[field] and e[field]:lower() == old:lower() then
+				self.map:set(e[".name"], field, value)
 			end
 			if e["protocol"] and (e["protocol"] == "_balancing" or e["protocol"] == "_urltest") and e["node_group"] then
 				local gs = ""
@@ -118,7 +123,10 @@ end
 
 o = s:option(ListValue, "domain_resolver", translate("Domain DNS Resolve"))
 o.description = translate("If the node address is a domain name, this DNS will be used for resolution.") .. "<br>" ..
-		translate("Supports only Xray or Sing-box node types.")
+		translate("Supports only Xray or Sing-box node types.") .. "<br>" .. string.format('<font color="red">%s</font>',
+		translate("Note: Auto tries to extract node DNS from Clash subscriptions. Disable skips extraction."))
+o.default = ""
+o:value("disable", translate("Disable"))
 o:value("", translate("Auto"))
 o:value("tcp", "TCP")
 o:value("udp", "UDP")
@@ -163,11 +171,47 @@ o = s:option(DynamicList, "filter_discard_list", translate("Discard List"))
 o:depends("filter_keyword_mode", "1")
 o:depends("filter_keyword_mode", "3")
 o:depends("filter_keyword_mode", "4")
+local function global_discard_description()
+	-- Show the global discard list this one is added to (read the same way subscribe.lua does).
+	-- Keep in sync with uses_discard_list() in subscribe.lua: the global list only counts in modes 1, 3 and 4.
+	local util = require "luci.util"
+	local gmode = api.uci_get_c("@global_subscribe[0]", "filter_keyword_mode")
+	local gwords = api.uci_get_c("@global_subscribe[0]", "filter_discard_list")
+	if type(gwords) == "string" then gwords = { gwords } end
+	local current
+	if gmode ~= "1" and gmode ~= "3" and gmode ~= "4" then
+		current = translate("not in use, the global mode does not use a discard list")
+	elseif type(gwords) ~= "table" or #gwords == 0 then
+		current = translate("empty")
+	else
+		local shown = {}
+		for i = 1, math.min(#gwords, 30) do
+			shown[#shown + 1] = "<code>" .. util.pcdata(gwords[i]) .. "</code>"
+		end
+		current = table.concat(shown, " ")
+		if #gwords > 30 then
+			current = current .. " " .. translatef("... and %d more", #gwords - 30)
+		end
+	end
+	return translate("Added to the global discard list when the global mode uses one.") .. "<br>" ..
+		translate("Current global discard list:") .. " " .. current
+end
+o.description = global_discard_description()
 
 o = s:option(DynamicList, "filter_keep_list", translate("Keep List"))
 o:depends("filter_keyword_mode", "2")
 o:depends("filter_keyword_mode", "3")
 o:depends("filter_keyword_mode", "4")
+
+o = s:option(Flag, "region_group", translate("Group Nodes by Region"))
+o.default = 0
+o.description = translate("Put the nodes of this subscription into one group per region (HK, JP, US ...), recognized from the node remarks.") .. "<br>" ..
+		translate("Nodes whose region cannot be recognized stay in the group named after the subscription. Takes effect at the next subscription update.")
+
+o = s:option(Flag, "region_balancing", translate("Generate Region Balancing Nodes"))
+o.default = 0
+o:depends("region_group", "1")
+o.description = translate("Create an Xray load balancing node for every region that has nodes. An existing Xray batch balancing node with the region code as its remarks is kept; the region is added to its node group.")
 
 if #ss_type > 0 then
 	o = s:option(ListValue, "ss_type", translatef("%s Node Use Type", "Shadowsocks"))
@@ -212,7 +256,18 @@ if #hysteria2_type > 0 then
 	for key, value in pairs(hysteria2_type) do
 		o:value(value)
 	end
+end
 
+if #other_type > 0 then
+	o = s:option(ListValue, "other_type", translatef("%s Node Use Type", translate("Other")))
+	o.default = "global"
+	o:value("global", translate("Use global config"))
+	for key, value in pairs(other_type) do
+		o:value(value)
+	end
+end
+
+if #hysteria2_type > 0 then
 	o = s:option(Value, "hysteria_up_mbps", "Hy/Hy2 " .. translate("Max upload Mbps"))
 	o.datatype = "uinteger"
 

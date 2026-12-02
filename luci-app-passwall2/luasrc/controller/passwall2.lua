@@ -293,7 +293,12 @@ function index_status()
 	name = name and name:lower()
 	e["core_name"] = name and coms[name] and coms[name].name or nil
 	if not e["global_status"] then
-		e["core_missing"] = not api.finded_com("xray") and not api.finded_com("sing-box")
+		if name == "xray" or name == "sing-box" then
+			-- A node runs on the core of its own type only.
+			e["core_missing"] = not api.finded_com(name)
+		else
+			e["core_missing"] = not api.finded_com("xray") and not api.finded_com("sing-box")
+		end
 	end
 	http_write_json(e)
 end
@@ -321,7 +326,7 @@ end
 
 -- Which node does each balancer of the running main node currently pick (needs xray with RoutingService, see util_xray.lua)
 function balancer_status()
-	local e = { running = false, balancers = {} }
+	local e = { running = false, balancers = {}, rules = {} }
 	local info = jsonParse(fs.readfile(api.TMP_PATH .. "/balancer_info") or "")
 	local bin = api.get_app_path("xray")
 	if type(info) == "table" and tonumber(info.port) and type(info.balancers) == "table" and bin and fs.access(bin, "x") then
@@ -329,6 +334,37 @@ function balancer_status()
 		uci_foreach("nodes", function(n)
 			node_ids[#node_ids + 1] = n[".name"]
 		end)
+		-- the rows mirror the rules: the default node first, then the shunt rules as configured, whatever the probe results are
+		-- value = what the rule is set to: _default / _direct / _blackhole or a node id; a rule that is closed (no node) is not in effect and left out
+		local rules = {}
+		local function add_rule(id, name)
+			if type(id) ~= "string" or id == "" then return end
+			local r = { name = name, value = id }
+			if id:sub(1, 1) ~= "_" then
+				local n = uci_get(id)
+				if n and n.protocol == "_balancing" then
+					r.balancer = true
+				else
+					r.text = n and n.remarks or id
+				end
+			end
+			rules[#rules + 1] = r
+		end
+		local main_id = uci_get("@global[0]", "node")
+		local main = main_id and main_id ~= "" and uci_get(main_id) or nil
+		if main then
+			if main.protocol == "_shunt" then
+				add_rule(main.default_node or "_direct", nil)
+				uci_foreach("shunt_rules", function(r)
+					if r.group == main.shunt_group and r.remarks then
+						add_rule(main[r[".name"]], r.remarks)
+					end
+				end)
+			else
+				add_rule(main_id, nil)
+			end
+		end
+		e.rules = rules
 		-- a balancer that is the fallback of another balancer
 		local is_fallback = {}
 		for _, b in ipairs(info.balancers) do
@@ -367,6 +403,7 @@ function balancer_status()
 						remarks = uci_get(b.id, "remarks") or b.id,
 						url = api.url("node_config", b.id),
 						fallback = is_fallback[b.id] or false,
+						fallback_id = type(b.fallback) == "string" and b.fallback or nil,
 						strategy = b.strategy,
 						current = current
 					}
@@ -381,7 +418,7 @@ function connect_status()
 	local e = {}
 	e.use_time = ""
 	local url = http.formvalue("url")
-	local result = luci.sys.exec('curl --connect-timeout 3 -o /dev/null -I -sk -w "%{http_code}:%{time_appconnect}" ' .. url)
+	local result = luci.sys.exec('curl --connect-timeout 3 -o /dev/null -I -sk -A "Mozilla/5.0" -w "%{http_code}:%{time_appconnect}" ' .. url)
 	local code = tonumber(luci.sys.exec("echo -n '" .. result .. "' | awk -F ':' '{print $1}'") or "0")
 	if code ~= 0 then
 		local use_time = luci.sys.exec("echo -n '" .. result .. "' | awk -F ':' '{print $2}'")
@@ -612,7 +649,8 @@ function delete_select_nodes()
 			end
 		end)
 		if (uci_get(w, "add_mode") or "0") == "2" then
-			local group = uci_get(w, "group") or ""
+			local group = uci_get(w, "sub_src") or ""
+			if group == "" then group = uci_get(w, "group") or "" end
 			if group ~= "" then
 				uci_foreach("subscribe_list", function(t)
 					if t["remark"] == group then

@@ -1,0 +1,297 @@
+# Apply_patches_and_sanitize.yml
+#
+# Keeps luci-app-passwall2 in sync with upstream and rebuilds main:
+#   1. Fetch upstream and store the pristine luci-app-passwall2 directory in the
+#      Official-original branch (the only place unpatched upstream code lives).
+#   2. Rebuild luci-app-passwall2 on main from that branch, clean LUCI_DEPENDS,
+#      apply every patches/*.patch, and commit the result to main.
+# Everything outside luci-app-passwall2 on main (patches/, .github/, README ...)
+# is never touched. Edits to luci-app-passwall2 must therefore go through patches/.
+name: Auto Sync and Apply patches
+
+on:
+  schedule:
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      pkg_release:
+        description: 'Override PKG_RELEASE for this run only (number; leave empty to keep the upstream value)'
+        required: false
+        default: ''
+  push:
+    branches:
+      - main
+    paths:
+      - 'patches/**'
+
+permissions:
+  contents: write
+
+# A run must never overlap another one: both write to Official-original and main.
+concurrency:
+  group: apply-patches-and-sanitize
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Shanghai
+  UPSTREAM_REPO: https://github.com/Openwrt-Passwall/openwrt-passwall2.git
+  UPSTREAM_BRANCH: main
+  UPSTREAM_PATH: luci-app-passwall2
+  ORIGINAL_BRANCH: Official-original
+  PATCH_DIR: patches
+
+jobs:
+  Sync-and-Apply-patches:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Git
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Fetch upstream
+        run: |
+          git remote add upstream "$UPSTREAM_REPO" || true
+          echo "🔄 Fetching upstream branch: $UPSTREAM_BRANCH ..."
+          git fetch --no-tags upstream "$UPSTREAM_BRANCH"
+
+      - name: Update Official-original (pristine upstream copy)
+        run: |
+          set -e
+          WT=/tmp/original
+
+          # Newest upstream commit that touched the package directory, so changes
+          # elsewhere in the upstream repository do not cause a sync.
+          NEW_HASH=$(git log -n 1 --format="%H" "upstream/$UPSTREAM_BRANCH" -- "$UPSTREAM_PATH")
+          if [ -z "$NEW_HASH" ]; then
+            echo "❌ Critical Error: no upstream commit found for $UPSTREAM_PATH"
+            exit 1
+          fi
+
+          # Work in a separate worktree so that the main checkout is left alone.
+          rm -rf "$WT"
+          git worktree prune
+          if git ls-remote --exit-code --heads origin "$ORIGINAL_BRANCH" >/dev/null 2>&1; then
+            git fetch origin "$ORIGINAL_BRANCH"
+            git worktree add -B "$ORIGINAL_BRANCH" "$WT" "origin/$ORIGINAL_BRANCH"
+          else
+            echo "Creating a pristine orphan branch..."
+            git worktree add --detach "$WT" HEAD
+            git -C "$WT" checkout --orphan "$ORIGINAL_BRANCH"
+            git -C "$WT" rm -rf -q .
+          fi
+
+          if [ -f "$WT/.upstream_meta" ]; then
+            OLD_HASH=$(sed -n '1p' "$WT/.upstream_meta")
+          else
+            echo "⚠️ .upstream_meta not found! Fallback to path-specific historical commit."
+            OLD_HASH=$(git log -n 1 --skip=5 --format="%H" "upstream/$UPSTREAM_BRANCH" -- "$UPSTREAM_PATH")
+            [ -z "$OLD_HASH" ] && OLD_HASH=$NEW_HASH
+          fi
+
+          CHANGELOG=$(git log --oneline "${OLD_HASH}..${NEW_HASH}" -- "$UPSTREAM_PATH" 2>/dev/null || true)
+          [ -z "$CHANGELOG" ] && CHANGELOG="No upstream changes in this range."
+
+          {
+            echo "SYNC_COMMIT_MSG<<EOF_GHA"
+            echo "Sync from Openwrt-Passwall"
+            echo ""
+            echo "===== Upstream commits ($UPSTREAM_PATH) ====="
+            echo "$CHANGELOG"
+            echo "EOF_GHA"
+          } >> "$GITHUB_ENV"
+          SYNC_COMMIT_MSG=$(printf 'Sync from Openwrt-Passwall\n\n===== Upstream commits (%s) =====\n%s\n' "$UPSTREAM_PATH" "$CHANGELOG")
+
+          cd "$WT"
+          rm -rf "$UPSTREAM_PATH"
+          git checkout "upstream/$UPSTREAM_BRANCH" -- "$UPSTREAM_PATH"
+          echo "$NEW_HASH" > .upstream_meta
+
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Perfect. No updates detected in upstream."
+          else
+            git commit -q -m "$SYNC_COMMIT_MSG"
+            git push origin "$ORIGINAL_BRANCH"
+          fi
+
+      - name: Rebuild luci-app-passwall2 on main from Official-original
+        run: |
+          set -e
+          echo "🧹 Removing the previously generated $UPSTREAM_PATH ..."
+          git rm -rf -q --ignore-unmatch "$UPSTREAM_PATH"
+          rm -rf "$UPSTREAM_PATH"
+          echo "📥 Overlaying pristine files from $ORIGINAL_BRANCH ..."
+          git checkout "$ORIGINAL_BRANCH" -- "$UPSTREAM_PATH"
+
+      - name: Remove unwanted deps from LUCI_DEPENDS
+        run: |
+          python3 - << 'EOF'
+          import glob
+
+          unwanted = {"geoview", "xray-core", "v2ray-geoip", "v2ray-geosite"}
+          changed = False
+
+          for filepath in glob.glob("**/Makefile", recursive=True):
+              with open(filepath, "r", encoding="utf-8") as f:
+                  content = f.read()
+
+              if "LUCI_DEPENDS:=" not in content:
+                  continue
+
+              lines = content.splitlines(keepends=True)
+              new_lines = []
+              i = 0
+              file_changed = False
+
+              while i < len(lines):
+                  line = lines[i]
+                  if line.startswith("LUCI_DEPENDS:="):
+                      dep_lines = [line]
+                      while line.rstrip().endswith("\\") and i + 1 < len(lines):
+                          i += 1
+                          line = lines[i]
+                          dep_lines.append(line)
+                      
+                      full_text = " ".join([l.strip().rstrip("\\").strip() for l in dep_lines])
+                      prefix, deps_part = full_text.split(":=", 1)
+                      
+                      tokens = deps_part.split()
+                      filtered_tokens = []
+                      for token in tokens:
+                          clean_name = token.lstrip("+")
+                          if clean_name in unwanted:
+                              file_changed = True
+                              print(f"Removed {token} from {filepath}")
+                          else:
+                              filtered_tokens.append(token)
+                      
+                      new_line = f"{prefix}:=" + " ".join(filtered_tokens) + "\n"
+                      new_lines.append(new_line)
+                  else:
+                      new_lines.append(line)
+                  i += 1
+
+              if file_changed:
+                  with open(filepath, "w", encoding="utf-8") as f:
+                      f.writelines(new_lines)
+                  changed = True
+
+          if not changed:
+              print("No unwanted deps found")
+          else:
+              print("Successfully cleaned LUCI_DEPENDS")
+          EOF
+
+      - name: Apply custom patches (patches/*.patch, in filename order)
+        run: |
+          set -e
+          export LC_ALL=C
+          shopt -s nullglob
+
+          # Regenerate a patch from the tree, keeping its description header.
+          # The index holds the tree as it was before this patch, so `git diff`
+          # (working tree vs index) is exactly the change made by this patch.
+          refresh_patch() {
+            local pf="$1" tmp vout
+            tmp=$(mktemp)
+            # Header = everything before the first diff ("diff --git ..." or "--- a/...").
+            awk '/^diff --git |^--- [^ ]/ {exit} {print}' "$pf" > "$tmp"
+            # Files created by the patch are untracked; make them visible to git diff.
+            git ls-files -z --others --exclude-standard -- "$UPSTREAM_PATH" | xargs -0 -r git add -N --
+            git -c core.quotepath=off diff --no-color --no-ext-diff --no-renames \
+              --src-prefix=a/ --dst-prefix=b/ -- "$UPSTREAM_PATH" >> "$tmp"
+            # Verify: the refreshed patch must match the current tree exactly (no offset, no fuzz).
+            if vout=$(patch -p1 -R --dry-run --batch < "$tmp" 2>&1) && ! grep -qE 'offset|fuzz' <<<"$vout"; then
+              cp "$tmp" "$pf"
+              rm -f "$tmp"
+              return 0
+            fi
+            echo "⚠️ Refreshed $pf failed verification, the original file is kept:"
+            echo "$vout"
+            rm -f "$tmp"
+            return 1
+          }
+
+          # Every $PATCH_DIR/*.patch is applied, sorted by filename (C locale): 001-xxx.patch, 002-xxx.patch ...
+          patch_files=("$PATCH_DIR"/*.patch)
+          if [ ${#patch_files[@]} -eq 0 ]; then
+            echo "❌ Critical Error: no $PATCH_DIR/*.patch found!"
+            exit 1
+          fi
+
+          refreshed=()
+          for patch_file in "${patch_files[@]}"; do
+            echo ""
+            echo "🔎 Detecting the patch status: $patch_file ..."
+
+            # 1. Try a virtual reverse application.
+            # If it succeeds, the patch content already exists in the source (merged upstream).
+            if patch -p1 --dry-run -R --silent < "$patch_file" >/dev/null 2>&1; then
+              echo "⏭️ [Skip] The source code already contains the content of this patch, no need to apply it again."
+              continue
+            fi
+
+            # 2. Otherwise, test whether the patch can be applied cleanly.
+            if patch -p1 --dry-run --silent < "$patch_file" >/dev/null 2>&1; then
+              # Snapshot the tree before this patch into the index.
+              git add -A -- "$UPSTREAM_PATH"
+              echo "🩹 Applying patch: $patch_file ..."
+              out=$(patch --batch --no-backup-if-mismatch -p1 < "$patch_file" 2>&1)
+              echo "$out"
+              echo "✅ $(basename "$patch_file") applied successfully!"
+
+              # 3. Applied with offset/fuzz: regenerate it so the line numbers match upstream again.
+              if grep -qE '\(offset -?[0-9]+ lines?\)|with fuzz' <<<"$out"; then
+                echo "♻️ Line numbers drifted, refreshing $patch_file ..."
+                if refresh_patch "$patch_file"; then
+                  refreshed+=("$(basename "$patch_file")")
+                  echo "✨ $(basename "$patch_file") refreshed."
+                fi
+              fi
+            else
+              # 4. Neither applied nor applicable: the upstream code has changed too much and the patch is invalid.
+              echo "❌ Critical Error: $patch_file is neither already applied nor cleanly applicable (upstream structure may have changed)."
+              exit 1
+            fi
+          done
+
+          # List of refreshed patches, used by the commit step.
+          printf '%s\n' "${refreshed[@]}" | sed '/^$/d' > /tmp/refreshed_patches.txt
+
+          # 5. Defensive cleaning: remove any .orig or .rej junk files that may have been generated
+          find . -path ./.git -prune -o \( -name "*.orig" -o -name "*.rej" \) -type f -exec rm -f {} +
+
+      - name: Override PKG_RELEASE (manual run only)
+        if: github.event_name == 'workflow_dispatch' && inputs.pkg_release != ''
+        env:
+          PKG_RELEASE_INPUT: ${{ inputs.pkg_release }}
+        run: |
+          set -e
+          case "$PKG_RELEASE_INPUT" in
+            ''|*[!0-9]*) echo "❌ pkg_release must be a number, got: $PKG_RELEASE_INPUT"; exit 1 ;;
+          esac
+          sed -i "s/^PKG_RELEASE:=.*/PKG_RELEASE:=${PKG_RELEASE_INPUT}/" "$UPSTREAM_PATH/Makefile"
+          grep -n '^PKG_RELEASE:=' "$UPSTREAM_PATH/Makefile"
+
+      - name: Commit and push to main
+        run: |
+          set -e
+          git add -A
+          git diff --cached --stat
+          if git diff --cached --quiet; then
+            echo "No modification changes detected on main branch."
+            exit 0
+          fi
+          MSG="[Patched] $SYNC_COMMIT_MSG"
+          if [ -s /tmp/refreshed_patches.txt ]; then
+            MSG=$(printf '%s\n\n===== Refreshed patches (line numbers re-synced) =====\n%s\n' "$MSG" "$(cat /tmp/refreshed_patches.txt)")
+          fi
+          git commit -q -m "$MSG"
+          git push origin HEAD:main

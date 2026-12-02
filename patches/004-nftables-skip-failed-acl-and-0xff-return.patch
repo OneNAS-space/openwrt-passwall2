@@ -1,6 +1,6 @@
-From 1e505a079ac047cb89d220d6538f780e2d25accb Mon Sep 17 00:00:00 2001
+From 2e0d5baa1e788a7406c0ed629522041b2fab361d Mon Sep 17 00:00:00 2001
 From: Jackie Han <jackie.han@gmail.com>
-Date: Fri, 30 Oct 2026 21:41:26 +0800
+Date: Mon, 30 Nov 2026 09:52:05 +0800
 Subject: [PATCH] nftables: skip ACLs whose core failed, return on packets
  marked 0xff
 
@@ -21,10 +21,10 @@ Subject: [PATCH] nftables: skip ACLs whose core failed, return on packets
  1 file changed, 9 insertions(+)
 
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/nftables.sh b/luci-app-passwall2/root/usr/share/passwall2/nftables.sh
-index 2a110c0..ba34664 100755
+index d6563b42..867ce6da 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/nftables.sh
 +++ b/luci-app-passwall2/root/usr/share/passwall2/nftables.sh
-@@ -279,6 +279,10 @@ load_acl() {
+@@ -273,6 +273,10 @@ load_acl() {
  	log_i18n 1 "Access Control:"
  	acl_node
  	for sid in $(jsonfilter -s "${ACL_JSON}" -e '$.acl[*].flag'); do
@@ -35,7 +35,7 @@ index 2a110c0..ba34664 100755
  		eval $(cat "${TMP_ACL_PATH}/${sid}/var")
  
  		[ -z "$(get_cache_var "node_${node}_gen_shunt_list")" ] && [ -n "${node}" ] && gen_shunt_list "${node}" shunt_list4 shunt_list6
-@@ -887,6 +891,11 @@ add_firewall_rule() {
+@@ -895,6 +899,11 @@ add_firewall_rule() {
  	nft "insert rule $NFTABLE_NAME mangle_output meta skgid $DIRECT_GID counter return comment \"PSW2_DIRECT\""
  	nft "insert rule $NFTABLE_NAME nat_output meta skgid $DIRECT_GID counter return comment \"PSW2_DIRECT\""
  
@@ -47,6 +47,3 @@ index 2a110c0..ba34664 100755
  	log_i18n 0 "%s firewall rules load complete!" "nftables"
  }
  
--- 
-2.43.0
-

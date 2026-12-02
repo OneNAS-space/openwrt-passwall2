@@ -536,7 +536,7 @@ function strToTable(str)
 	if str == nil or type(str) ~= "string" then
 		return {}
 	end
-	
+
 	return loadstring("return " .. str)()
 end
 
@@ -911,6 +911,40 @@ function is_finded(e)
 	return finded(e) ~= "" and true or false
 end
 
+function get_transparent_proxy_support()
+	local modules = "\n" .. (fs.readfile("/proc/modules") or "")
+
+	local function loaded(name)
+		return modules:find("\n" .. name .. " ", 1, true) ~= nil
+	end
+
+	local function detect_backends(available)
+		local nft = available("nft_redir", "NFT_REDIR") and available("nft_tproxy", "NFT_TPROXY")
+		local iptables = available("xt_REDIRECT", "NETFILTER_XT_TARGET_REDIRECT") and available("xt_TPROXY", "NETFILTER_XT_TARGET_TPROXY")
+		return nft, iptables
+	end
+
+	local nft, iptables = detect_backends(loaded)
+	local has_tproxy = nft or iptables
+	-- Preserve IPv6 option visibility when the loaded modules satisfy the old checks.
+	if has_tproxy and (loaded("ip6table_mangle") or loaded("nft_tproxy")) then
+		return true, true
+	end
+	if not fs.access("/proc/config.gz") then
+		return has_tproxy, false
+	end
+
+	local config = "\n" .. (sys.exec("zcat /proc/config.gz 2>/dev/null") or "") .. "\n"
+	local function available(module_name, config_name)
+		return loaded(module_name) or config:find("\nCONFIG_" .. config_name .. "=y\n", 1, true) ~= nil
+	end
+
+	nft, iptables = detect_backends(available)
+	local has_ipv6 = (nft and (loaded("nft_tproxy") or available("nf_tproxy_ipv6", "NF_TPROXY_IPV6"))) or (iptables and available("ip6table_mangle", "IP6_NF_MANGLE"))
+
+	return nft or iptables, has_ipv6
+end
+
 function clone(org)
 	local function copy(org, res)
 		for k,v in pairs(org) do
@@ -922,7 +956,7 @@ function clone(org)
 			end
 		end
 	end
- 
+
 	local res = {}
 	copy(org, res)
 	return res
@@ -1536,6 +1570,10 @@ function to_move(app_name,file)
 	end
 
 	local flag = sys.call('busybox pgrep -af "passwall2/.*'.. app_name ..'" >/dev/null')
+	-- PassWall2 is switched on but nothing is running (the start was skipped for a missing core).
+	local was_off = flag ~= 0
+		and require("luci.model.uci").cursor():get(appname, "@global[0]", "enabled") == "1"
+		and sys.call('busybox pgrep -f "passwall2/bin/.*acl_default[.]json" >/dev/null') ~= 0
 	if flag == 0 then
 		sys.call("/etc/init.d/passwall2 stop")
 	end
@@ -1543,7 +1581,8 @@ function to_move(app_name,file)
 	result = exec("/bin/mv", { "-f", bin_path, app_path }, nil, command_timeout) == 0
 
 	sys.call(cmd_rm_tmp)
-	if flag == 0 then
+	-- A service that was off for a missing core is started now that a core is here.
+	if flag == 0 or was_off then
 		sys.call("/etc/init.d/passwall2 restart >/dev/null 2>&1 &")
 	end
 
@@ -1554,7 +1593,7 @@ function to_move(app_name,file)
 		}
 	end
 
-	return {code = 0}
+	return {code = 0, started = was_off}
 end
 
 function get_version()

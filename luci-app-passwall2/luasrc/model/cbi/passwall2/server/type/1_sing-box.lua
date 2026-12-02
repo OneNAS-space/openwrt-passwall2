@@ -304,10 +304,10 @@ if singbox_tags:find("with_utls") then
 	o:depends({ protocol = "vless", tls = true })
 	o:depends({ protocol = "trojan", tls = true })
 	o:depends({ protocol = "anytls", tls = true })
-	
+
 	o = s:option(Value, "reality_private_key", translate("Private Key"))
 	o:depends({ reality = true })
-	
+
 	o = s:option(Value, "reality_shortId", translate("Short Id"))
 	o:depends({ reality = true })
 
@@ -457,6 +457,10 @@ o = s:option(Value, "ws_host", translate("WebSocket Host"))
 o:depends({ transport = "ws" })
 
 o = s:option(Value, "ws_path", translate("WebSocket Path"))
+o:depends({ transport = "ws" })
+
+o = s:option(Value, "ws_earlyDataHeaderName", translate("Early data header name"), translate("Recommended value: Sec-WebSocket-Protocol"))
+o.placeholder = "Sec-WebSocket-Protocol"
 o:depends({ transport = "ws" })
 
 -- [[ HTTPUpgrade ]]--

@@ -28,6 +28,7 @@ local com = self.com
 	var updateFailedText = '<%:Update failed%>';
 	var unknownErrorText = '<%:Unknown error%>';
 	var componentUpdates = 0, luciUpdating = false;
+	var showLog = false;
 
 	function syncUpdateButtons() {
 		var buttons = document.querySelectorAll('#app_version input[data-update-app]');
@@ -65,16 +66,21 @@ local com = self.com
 		}
 	}
 
-	function onUpdateSuccess(btn) {
+	function onUpdateSuccess(btn, json) {
 		if (btn) {
 			btn.value = updateSuccessText;
 			btn.placeholder = updateSuccessText;
 			setButtonDisabled(btn, true);
 		}
+		// The service was started because a missing core is installed now.
+		if (json && json.started) showLog = true;
 
 		if (inProgressCount === 0) {
 			window.setTimeout(function () {
-				if (inProgressCount === 0 && !luciUpdating) window.location.reload();
+				if (inProgressCount === 0 && !luciUpdating) {
+					if (showLog) window.location.href = '<%=api.url("log")%>';
+					else window.location.reload();
+				}
 			}, 1000);
 		}
 	}
@@ -149,6 +155,20 @@ local com = self.com
 
 	function doUpdate(btn, app) {
 		if (luciUpdating || (app === appname && componentUpdates > 0)) return;
+		var appInfo = appInfoList[app];
+		if (!appInfo || !appInfo.data) {
+			onRequestError(btn, updateFailedText);
+			return;
+		}
+		var downloadList = [appInfo.data];
+		if (app === appname && Array.isArray(appInfo.i18n)) downloadList = downloadList.concat(appInfo.i18n);
+		for (var i = 0; i < downloadList.length; i++) {
+			if (!downloadList[i] || !downloadList[i].browser_download_url) {
+				onRequestError(btn, updateFailedText);
+				return;
+			}
+		}
+
 		if (app === appname) luciUpdating = true;
 		else componentUpdates++;
 		setButtonDisabled(btn, true);
@@ -157,10 +177,7 @@ local com = self.com
 		addPageNotice();
 
 		var appUpdateUrl = '<%=api.url("update_")%>' + app;
-		var appInfo = appInfoList[app];
 		var downloadId = Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
-		var downloadList = appInfo && appInfo.data ? [appInfo.data] : [];
-		if (app === appname && Array.isArray(appInfo.i18n)) downloadList = downloadList.concat(appInfo.i18n);
 		var totalSize = 0;
 		for (var i = 0; i < downloadList.length; i++) totalSize += Number(downloadList[i].size) || 0;
 		if (!isFinite(totalSize) || totalSize <= 0) {
@@ -251,7 +268,7 @@ local com = self.com
 			if (!json || json.code) {
 				onRequestError(btn, json && json.error);
 			} else {
-				onUpdateSuccess(btn);
+				onUpdateSuccess(btn, json);
 			}
 		}, 300)
 	}
@@ -333,6 +350,17 @@ local com = self.com
 		font-weight: normal;
 		opacity: .7;
 	}
+	/* Keep action controls out of theme help-text folding. */
+	#app_version .app-update-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: .5rem;
+	}
+	#app_version .app-update-actions > span {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
 </style>
 
 <div class="cbi-value">
@@ -340,7 +368,7 @@ local com = self.com
 		<span class="app-version-sub"><%=api.get_version()%></span>
 	</label>
 	<div class="cbi-value-field">
-		<div class="cbi-value-description">
+		<div class="app-update-actions">
 			<input class="btn cbi-button cbi-button-apply" type="button" id="<%=api.appname%>-check_btn" data-update-app="<%=api.appname%>"
 				onclick="onBtnClick(this, appname);" value="<%:Check update%>" />
 			<input class="btn cbi-button cbi-button-apply" type="button" id="_<%=api.appname%>-force_btn" data-update-app="<%=api.appname%>"
@@ -359,7 +387,7 @@ local com = self.com
 		<span class="app-version-sub"><span class="com_version" key="<%=k%>"><%=translate("Null")%></span></span>
 	</label>
 	<div class="cbi-value-field">
-		<div class="cbi-value-description">
+		<div class="app-update-actions">
 			<input class="btn cbi-button cbi-button-apply" type="button" id="_<%=k%>-check_btn" data-update-app="<%=k%>"
 				onclick="onBtnClick(this,'<%=k%>');" value="<%:Check update%>" />
 			<input class="btn cbi-button cbi-button-apply" type="button" id="_<%=k%>-force_btn" data-update-app="<%=k%>"
