@@ -44,10 +44,10 @@ in use does not restart a service that is running.
  2 files changed, 41 insertions(+), 3 deletions(-)
 
 diff --git a/luci-app-passwall2/luasrc/passwall2/api.lua b/luci-app-passwall2/luasrc/passwall2/api.lua
-index f82986ff..32ff6031 100644
+index f0f5e023..6166bab1 100644
 --- a/luci-app-passwall2/luasrc/passwall2/api.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/api.lua
-@@ -1570,6 +1570,10 @@ function to_move(app_name,file)
+@@ -1572,6 +1572,10 @@ function to_move(app_name,file)
  	end
  
  	local flag = sys.call('busybox pgrep -af "passwall2/.*'.. app_name ..'" >/dev/null')
@@ -58,7 +58,7 @@ index f82986ff..32ff6031 100644
  	if flag == 0 then
  		sys.call("/etc/init.d/passwall2 stop")
  	end
-@@ -1577,7 +1581,8 @@ function to_move(app_name,file)
+@@ -1579,7 +1583,8 @@ function to_move(app_name,file)
  	result = exec("/bin/mv", { "-f", bin_path, app_path }, nil, command_timeout) == 0
  
  	sys.call(cmd_rm_tmp)
@@ -68,7 +68,7 @@ index f82986ff..32ff6031 100644
  		sys.call("/etc/init.d/passwall2 restart >/dev/null 2>&1 &")
  	end
  
-@@ -1588,7 +1593,7 @@ function to_move(app_name,file)
+@@ -1590,7 +1595,7 @@ function to_move(app_name,file)
  		}
  	end
  
@@ -78,7 +78,7 @@ index f82986ff..32ff6031 100644
  
  function get_version()
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/app.sh b/luci-app-passwall2/root/usr/share/passwall2/app.sh
-index c00e32b..d61e233 100755
+index 8bb931b6..7a2ed189 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/app.sh
 +++ b/luci-app-passwall2/root/usr/share/passwall2/app.sh
 @@ -836,7 +836,7 @@ acl_node() {
@@ -152,5 +152,3 @@ index c00e32b..d61e233 100755
  	ulimit -n 65535
  	start_haproxy
  	start_socks
--- 
-2.43.0

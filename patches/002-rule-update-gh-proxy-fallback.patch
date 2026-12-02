@@ -12,10 +12,10 @@ on github.com (or already proxied) are left untouched.
  1 file changed, 14 insertions(+), 2 deletions(-)
 
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/rule_update.lua b/luci-app-passwall2/root/usr/share/passwall2/rule_update.lua
-index d5e98bb..22203d5 100755
+index f60f11da..7b3e5da0 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/rule_update.lua
 +++ b/luci-app-passwall2/root/usr/share/passwall2/rule_update.lua
-@@ -272,12 +272,24 @@ local function fetch_geofile(geo_name, geo_type, url)
+@@ -283,12 +283,24 @@ local function fetch_geofile(geo_name, geo_type, url)
  	return 0
  end
  
@@ -42,6 +42,3 @@ index d5e98bb..22203d5 100755
  end
  
  local function remove_tmp_geofile(name)
--- 
-2.43.0
-
