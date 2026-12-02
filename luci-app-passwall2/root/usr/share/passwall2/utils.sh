@@ -445,20 +445,23 @@ net_changed() {
 	[ -n "$old" ] && [ "$old" != "$(net_fingerprint)" ]
 }
 
-# Wait until there is a default route and an upstream DNS server, at most $1 seconds.
+# There is a default route (kernel table, so routes not managed by netifd count too) and an upstream DNS server.
+network_ready() {
+	[ -n "$({ ip -4 route show default; ip -6 route show default; } 2>/dev/null)" ] || return 1
+	# Upstream servers set in dnsmasq (entries with a "/" are per-domain servers).
+	[ -n "$(uci -q get dhcp.@dnsmasq[0].server | tr ' ' '\n' | grep -v '/')" ] && return 0
+	grep -qs '^nameserver' /tmp/resolv.conf.d/resolv.conf.auto /tmp/resolv.conf.auto
+}
+
+# Wait for network_ready, at most $1 seconds.
+# /proc/uptime is used because the wall clock may jump (NTP) while booting.
 wait_network_ready() {
-	local timeout=${1:-60} waited=0 _wan
-	while :; do
-		network_flush_cache
-		if network_find_wan _wan || network_find_wan6 _wan; then
-			# Upstream servers set in dnsmasq (entries with a "/" are per-domain servers).
-			[ -n "$(uci -q get dhcp.@dnsmasq[0].server | tr ' ' '\n' | grep -v '/')" ] && return 0
-			grep -qs '^nameserver' /tmp/resolv.conf.d/resolv.conf.auto /tmp/resolv.conf.auto && return 0
-		fi
-		[ "$waited" -ge "$timeout" ] && return 1
+	local deadline=$(( $(cut -d . -f 1 /proc/uptime) + ${1:-60} ))
+	until network_ready; do
+		[ "$(cut -d . -f 1 /proc/uptime)" -ge "$deadline" ] && return 1
 		sleep 1
-		waited=$((waited + 1))
 	done
+	return 0
 }
 
 transparent_proxy_running() {
