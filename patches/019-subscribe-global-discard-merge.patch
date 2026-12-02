@@ -9,7 +9,7 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-ap
 index 022f257..067733a 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
 +++ b/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
-@@ -109,13 +109,35 @@ local core_has = {
+@@ -109,13 +109,36 @@ local core_has = {
  	["sing-box"] = has_singbox,
  	["shadowsocks-rust"] = has_ss_rust,
  }
