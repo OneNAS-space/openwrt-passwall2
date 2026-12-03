@@ -15,14 +15,16 @@ while a restart is running makes it run once more instead of being dropped.
 diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua
-@@ -20,8 +20,10 @@
+@@ -20,8 +20,12 @@
  o.rmempty = false
  
  ---- Delay Start
 -o = s:option(Value, "start_delay", translate("Delay Start"), translate("Units:seconds"))
 -o.default = "1"
 +o = s:option(Value, "start_delay", translate("Delay Start"),
-+	translate("Maximum time to wait at boot for the network (default route and upstream DNS). PassWall2 starts as soon as the network is ready; 0 means no waiting.") .. " " .. translate("Units:seconds"))
++	translate("Maximum time to wait at boot for the network (default route and upstream DNS).") .. "<br>" ..
++ translate("PassWall2 starts as soon as the network is ready.") .. "<br>" ..
++ translate("0 means no waiting.") .. " " .. translate("Units:seconds"))
 +o.default = "60"
 +o.datatype = "uinteger"
  o.rmempty = true
