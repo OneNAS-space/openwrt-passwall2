@@ -25,7 +25,7 @@ is skipped and slotted in at its place once the result is there.
  create mode 100644 luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm
 
 diff --git a/luci-app-passwall2/luasrc/controller/passwall2.lua b/luci-app-passwall2/luasrc/controller/passwall2.lua
-index 58359b9..6d83cac 100644
+index 58359b9c..6d83cac7 100644
 --- a/luci-app-passwall2/luasrc/controller/passwall2.lua
 +++ b/luci-app-passwall2/luasrc/controller/passwall2.lua
 @@ -76,6 +76,7 @@ function index()
@@ -134,7 +134,7 @@ index 58359b9..6d83cac 100644
  	local e = {}
  	e.use_time = ""
 diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua
-index f7d1c9e..4d48efc 100644
+index f7d1c9e0..4d48efc7 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua
 @@ -70,6 +70,7 @@ local doh_validate = function(self, value, t)
@@ -154,10 +154,10 @@ index f7d1c9e..4d48efc 100644
  o.group = {""}
  
 diff --git a/luci-app-passwall2/luasrc/passwall2/util_xray.lua b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
-index 142bc58..6b4ce63 100644
+index a40f78cb..40b6bbfd 100644
 --- a/luci-app-passwall2/luasrc/passwall2/util_xray.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
-@@ -2152,6 +2152,37 @@ function gen_config(var)
+@@ -2158,6 +2158,37 @@ function gen_config(var)
  			}
  		}
  
@@ -197,7 +197,7 @@ index 142bc58..6b4ce63 100644
  			tag = "direct",
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm b/luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm
 new file mode 100644
-index 0000000..826b157
+index 00000000..826b157e
 --- /dev/null
 +++ b/luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm
 @@ -0,0 +1,119 @@
@@ -320,5 +320,3 @@ index 0000000..826b157
 +	})();
 +//]]>
 +</script>
--- 
-2.43.0
