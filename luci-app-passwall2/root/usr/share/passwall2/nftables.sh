@@ -896,8 +896,16 @@ add_firewall_rule() {
 
 	filter_direct_node_list > /dev/null 2>&1 &
 
-	nft "insert rule $NFTABLE_NAME mangle_output meta skgid $DIRECT_GID counter return comment \"PSW2_DIRECT\""
-	nft "insert rule $NFTABLE_NAME nat_output meta skgid $DIRECT_GID counter return comment \"PSW2_DIRECT\""
+	direct_users=$(config_n_get @global_forwarding[0] direct_users)
+	direct_groups=$(config_n_get @global_forwarding[0] direct_groups)
+	for u in $direct_users; do
+		nft "insert rule $NFTABLE_NAME mangle_output meta skuid "$u" counter return comment \"PSW2_DIRECT\""
+		nft "insert rule $NFTABLE_NAME nat_output meta skuid "$u" counter return comment \"PSW2_DIRECT\""
+	done
+	for g in $direct_groups $DIRECT_GID; do
+		nft "insert rule $NFTABLE_NAME mangle_output meta skgid "$g" counter return comment \"PSW2_DIRECT\""
+		nft "insert rule $NFTABLE_NAME nat_output meta skgid "$g" counter return comment \"PSW2_DIRECT\""
+	done
 
 	# Packets marked 0xff (e.g. by bypass_guard) skip PassWall2 and go direct.
 	# The PSW2_ comment lets del_firewall_rule remove these on stop.

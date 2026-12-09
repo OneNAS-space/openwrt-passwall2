@@ -13,9 +13,10 @@ ifup events that come together end in one restart, and an ifup that arrives
 while a restart is running makes it run once more instead of being dropped.
 ---
 diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua
+index 1b3b8786..9466b998 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua
-@@ -20,8 +20,12 @@
+@@ -21,8 +21,12 @@ o.default = 1
  o.rmempty = false
  
  ---- Delay Start
@@ -31,6 +32,7 @@ diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua b/lu
  
  for index, value in ipairs({"stop", "start", "restart"}) do
 diff --git a/luci-app-passwall2/root/etc/hotplug.d/iface/98-passwall2 b/luci-app-passwall2/root/etc/hotplug.d/iface/98-passwall2
+index 81883bfd..45d39016 100644
 --- a/luci-app-passwall2/root/etc/hotplug.d/iface/98-passwall2
 +++ b/luci-app-passwall2/root/etc/hotplug.d/iface/98-passwall2
 @@ -5,19 +5,23 @@
@@ -60,7 +62,7 @@ diff --git a/luci-app-passwall2/root/etc/hotplug.d/iface/98-passwall2 b/luci-app
  mkdir -p "$LOCK_PATH" || {
  	logger -p err -t network -s "${CONFIG}: cannot create lock directory $LOCK_PATH"
  	exit 1
-@@ -28,12 +32,21 @@
+@@ -28,12 +32,21 @@ mkdir -p "$LOCK_PATH" || {
  		logger -p err -t network -s "${CONFIG}: cannot open ifup lock"
  		exit 1
  	}
@@ -86,9 +88,10 @@ diff --git a/luci-app-passwall2/root/etc/hotplug.d/iface/98-passwall2 b/luci-app
  
  exit 0
 diff --git a/luci-app-passwall2/root/etc/hotplug.d/ntp/30-passwall2-resync b/luci-app-passwall2/root/etc/hotplug.d/ntp/30-passwall2-resync
+index 8d7c6424..03e840b2 100644
 --- a/luci-app-passwall2/root/etc/hotplug.d/ntp/30-passwall2-resync
 +++ b/luci-app-passwall2/root/etc/hotplug.d/ntp/30-passwall2-resync
-@@ -13,10 +13,11 @@
+@@ -13,10 +13,11 @@ offset=${offset%.*}
  NTP_LOCK_FILE="${LOCK_PATH}/${CONFIG}_ntp.lock"
  [ -f "${NTP_LOCK_FILE}" ] && exit 0
  
@@ -106,9 +109,10 @@ diff --git a/luci-app-passwall2/root/etc/hotplug.d/ntp/30-passwall2-resync b/luc
 +/etc/init.d/${CONFIG} restart >/dev/null 2>&1 &
 +logger -p notice -t network -s "${CONFIG}: restart after NTP time step (${offset}s)"
 diff --git a/luci-app-passwall2/root/etc/init.d/passwall2 b/luci-app-passwall2/root/etc/init.d/passwall2
+index e9322422..96feb0ca 100755
 --- a/luci-app-passwall2/root/etc/init.d/passwall2
 +++ b/luci-app-passwall2/root/etc/init.d/passwall2
-@@ -26,13 +26,32 @@
+@@ -26,13 +26,32 @@ unset_lock() {
  
  boot_func() {
  	rm -f ${LOCK_PATH}/${CONFIG}_ready.lock
@@ -146,9 +150,10 @@ diff --git a/luci-app-passwall2/root/etc/init.d/passwall2 b/luci-app-passwall2/r
  
  boot() {
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/app.sh b/luci-app-passwall2/root/usr/share/passwall2/app.sh
+index 7a2ed189..9f424c3e 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/app.sh
 +++ b/luci-app-passwall2/root/usr/share/passwall2/app.sh
-@@ -1091,6 +1091,8 @@
+@@ -1091,6 +1091,8 @@ get_config() {
  	PROXY_IPV6=$(config_n_get @global_forwarding[0] ipv6_tproxy 0)
  	DIRECT_DNS_QUERY_STRATEGY=$(config_n_get @global[0] direct_dns_query_strategy UseIP)
  
@@ -158,9 +163,10 @@ diff --git a/luci-app-passwall2/root/usr/share/passwall2/app.sh b/luci-app-passw
  	# nslookup uses UDP; TCP direct DNS remains configured for the proxy cores.
  	if [ "$DIRECT_DNS_PROTO" = "udp" ]; then
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/utils.sh b/luci-app-passwall2/root/usr/share/passwall2/utils.sh
+index 76c84a94..09692205 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/utils.sh
 +++ b/luci-app-passwall2/root/usr/share/passwall2/utils.sh
-@@ -420,6 +420,65 @@
+@@ -420,6 +420,65 @@ kill_all() {
  	kill -9 $(pidof "$@") >/dev/null 2>&1
  }
  

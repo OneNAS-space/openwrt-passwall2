@@ -21,7 +21,7 @@ Subject: [PATCH] nftables: skip ACLs whose core failed, return on packets
  1 file changed, 9 insertions(+)
 
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/nftables.sh b/luci-app-passwall2/root/usr/share/passwall2/nftables.sh
-index d6563b42..867ce6da 100755
+index bf3ef80c..dd4acd67 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/nftables.sh
 +++ b/luci-app-passwall2/root/usr/share/passwall2/nftables.sh
 @@ -273,6 +273,10 @@ load_acl() {
@@ -35,9 +35,9 @@ index d6563b42..867ce6da 100755
  		eval $(cat "${TMP_ACL_PATH}/${sid}/var")
  
  		[ -z "$(get_cache_var "node_${node}_gen_shunt_list")" ] && [ -n "${node}" ] && gen_shunt_list "${node}" shunt_list4 shunt_list6
-@@ -895,6 +899,11 @@ add_firewall_rule() {
- 	nft "insert rule $NFTABLE_NAME mangle_output meta skgid $DIRECT_GID counter return comment \"PSW2_DIRECT\""
- 	nft "insert rule $NFTABLE_NAME nat_output meta skgid $DIRECT_GID counter return comment \"PSW2_DIRECT\""
+@@ -903,6 +907,11 @@ add_firewall_rule() {
+ 		nft "insert rule $NFTABLE_NAME nat_output meta skgid "$g" counter return comment \"PSW2_DIRECT\""
+ 	done
  
 +	# Packets marked 0xff (e.g. by bypass_guard) skip PassWall2 and go direct.
 +	# The PSW2_ comment lets del_firewall_rule remove these on stop.
