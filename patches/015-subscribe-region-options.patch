@@ -7,9 +7,10 @@ Renaming a subscription and the node count now follow sub_src as well, and
 deleting a subscribed node still clears the MD5 of its subscription.
 ---
 diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
+index 2d5f594..7b9351c 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
-@@ -89,8 +89,10 @@
+@@ -89,8 +89,10 @@ o.write = function(self, section, value)
  	local old = m:get(section, self.option) or ""
  	if old ~= value then
  		m:foreach("nodes", function(e)
@@ -22,11 +23,10 @@ diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe
  			end
  			if e["protocol"] and (e["protocol"] == "_balancing" or e["protocol"] == "_urltest") and e["node_group"] then
  				local gs = ""
-@@ -174,6 +176,19 @@
- o:depends("filter_keyword_mode", "2")
+@@ -175,6 +177,19 @@ o:depends("filter_keyword_mode", "2")
  o:depends("filter_keyword_mode", "3")
  o:depends("filter_keyword_mode", "4")
-+
+ 
 +o = s:option(Flag, "region_group", translate("Group Nodes by Region"))
 +o.default = 0
 +o.description = translate("Put the nodes into one group per region (HK, JP, US ...), recognized from the node remarks.") .. "<br>" ..
@@ -39,13 +39,15 @@ diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe
 +o.description = translate("Create an Xray load balancing node for every region that has nodes.") .. "<br>" ..
 +  translate("An existing Xray batch balancing node with the region code as its remarks is kept;") .. "<br>" ..
 +  translate("the region is added to its node group.")
- 
++
  if #ss_type > 0 then
  	o = s:option(ListValue, "ss_type", translatef("%s Node Use Type", "Shadowsocks"))
+ 	o.default = "global"
 diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua
+index 662b06e..59cd5bd 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua
-@@ -166,8 +166,10 @@
+@@ -166,8 +166,10 @@ o.write = function(self, section, value)
  	local old = m:get(section, self.option) or ""
  	if old ~= value then
  		m:foreach("nodes", function(e)
@@ -58,7 +60,7 @@ diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe
  			end
  			if e["protocol"] and (e["protocol"] == "_balancing" or e["protocol"] == "_urltest") and e["node_group"] then
  				local gs = ""
-@@ -198,7 +200,8 @@
+@@ -198,7 +200,8 @@ o.cfgvalue = function(t, n)
  	str = str ~= "" and "<br>" .. str or ""
  	local num = 0
  	m:foreach("nodes", function(s)
@@ -69,9 +71,10 @@ diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe
  		end
  	end)
 diff --git a/luci-app-passwall2/luasrc/controller/passwall2.lua b/luci-app-passwall2/luasrc/controller/passwall2.lua
+index 8c30ece..e8f0b80 100644
 --- a/luci-app-passwall2/luasrc/controller/passwall2.lua
 +++ b/luci-app-passwall2/luasrc/controller/passwall2.lua
-@@ -649,7 +649,8 @@
+@@ -687,7 +687,8 @@ function delete_select_nodes()
  			end
  		end)
  		if (uci_get(w, "add_mode") or "0") == "2" then

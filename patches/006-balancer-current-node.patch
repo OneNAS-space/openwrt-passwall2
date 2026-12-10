@@ -1,12 +1,18 @@
 From 7ecc83b7dabb2a6cfd61700136e03889b2b1fc37 Mon Sep 17 00:00:00 2001
 From: Jackie Han <jackie.han@gmail.com>
 Date: Fri, 30 Oct 2026 21:41:27 +0800
-Subject: [PATCH] luci-app-passwall2: show the node a balancer currently uses
+Subject: [PATCH] luci-app-passwall2: show the node a balancer currently uses on a Status Details page
 
 Expose a loopback-only xray API (RoutingService) on the main node, add a
 balancer_status controller endpoint that asks it which node each balancer
-currently picks, and show the result under the Node field on the Main
-page.
+currently picks, and show the result on a Status Details page of its own
+(/admin/services/passwall2/status_details, not in the menu).
+
+The endpoint reports a "state" ("stopped": there is no balancer info,
+"error": the info is there but no balancer could be queried, "ok") and
+"connected", the number of rows that end in a node a balancer has picked.
+Balancers that pick per connection (random, roundRobin) have no current
+node to ask for: they are not queried and are listed with their strategy.
 
 The rows mirror the Shunt Rule table, in the order of the rules instead
 of the order the probes finish in: "Default Node", then "<rule remarks>
@@ -15,20 +21,23 @@ node the balancer is really using now, anything else (a single node,
 direct, blackhole, use default node) is shown as the Shunt Rule table
 shows it. A fallback balancer is shown as "<rule remarks> Fallback"
 right below the rule that uses it. A balancer without a probe result yet
-is skipped and slotted in at its place once the result is there.
+is skipped and slotted in at its place once the result is there; while
+none has a result the page shows a loading skeleton, and one sentence
+when the balancers cannot be queried.
 ---
- .../luasrc/controller/passwall2.lua           |  91 ++++++++++++++
- .../model/cbi/passwall2/client/global.lua     |   2 +
- .../luasrc/passwall2/util_xray.lua            |  31 +++++
- .../view/passwall2/global/balancer_status.htm | 119 ++++++++++++++++++
- 4 files changed, 243 insertions(+)
- create mode 100644 luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm
-
 diff --git a/luci-app-passwall2/luasrc/controller/passwall2.lua b/luci-app-passwall2/luasrc/controller/passwall2.lua
-index 58359b9c..6d83cac7 100644
+index 58359b9..f78c826 100644
 --- a/luci-app-passwall2/luasrc/controller/passwall2.lua
 +++ b/luci-app-passwall2/luasrc/controller/passwall2.lua
-@@ -76,6 +76,7 @@ function index()
+@@ -51,6 +51,7 @@ function index()
+ 	entry({"admin", "services", appname, "socks_config"}, cbi(appname .. "/client/socks_config")).leaf = true
+ 	entry({"admin", "services", appname, "acl"}, cbi(appname .. "/client/acl"), _("Access control"), 98).leaf = true
+ 	entry({"admin", "services", appname, "acl_config"}, cbi(appname .. "/client/acl_config")).leaf = true
++	entry({"admin", "services", appname, "status_details"}, template(appname .. "/global/status_details")).leaf = true
+ 	entry({"admin", "services", appname, "log"}, template(appname .. "/log/log"), _("Runtime Logs"), 999).leaf = true
+ 
+ 	--[[ Server ]]
+@@ -76,6 +77,7 @@ function index()
  	entry({"admin", "services", appname, "index_status"}, call("index_status")).leaf = true
  	entry({"admin", "services", appname, "haproxy_status"}, call("haproxy_status")).leaf = true
  	entry({"admin", "services", appname, "socks_status"}, call("socks_status")).leaf = true
@@ -36,16 +45,22 @@ index 58359b9c..6d83cac7 100644
  	entry({"admin", "services", appname, "connect_status"}, call("connect_status")).leaf = true
  	entry({"admin", "services", appname, "ping_node"}, call("ping_node")).leaf = true
  	entry({"admin", "services", appname, "urltest_node"}, call("urltest_node")).leaf = true
-@@ -306,6 +307,96 @@ function socks_status()
+@@ -306,6 +308,133 @@ function socks_status()
  	http_write_json(e)
  end
  
 +-- Which node does each balancer of the running main node currently pick (needs xray with RoutingService, see util_xray.lua)
++-- state: "stopped" (no balancer info: the service is not running or the main node has no balancer), "error" (the info is there but
++-- no balancer could be queried), "ok" (a balancer answered, or none needs a query). running = at least one balancer answered.
++-- connected = how many rows of the status page end in a node that a balancer has picked (a fallback counts as a row, Direct and
++-- "Use default node" rows and balancers without a "current" node, i.e. random / roundRobin, do not). The status card shows it.
 +function balancer_status()
-+	local e = { running = false, balancers = {}, rules = {} }
++	local e = { state = "stopped", running = false, connected = 0, balancers = {}, rules = {} }
 +	local info = jsonParse(fs.readfile(api.TMP_PATH .. "/balancer_info") or "")
 +	local bin = api.get_app_path("xray")
-+	if type(info) == "table" and tonumber(info.port) and type(info.balancers) == "table" and bin and fs.access(bin, "x") then
++	if type(info) == "table" and tonumber(info.port) and type(info.balancers) == "table" then
++		local can_query = bin and fs.access(bin, "x")
++		e.state = "error"
 +		local node_ids = {}
 +		uci_foreach("nodes", function(n)
 +			node_ids[#node_ids + 1] = n[".name"]
@@ -98,22 +113,31 @@ index 58359b9c..6d83cac7 100644
 +			end
 +			return best
 +		end
++		local queried, answered = 0, 0
 +		for _, b in ipairs(info.balancers) do
 +			if type(b.tag) == "string" then
-+				local out = util.exec(string.format("%s api bi -t 2 --server=127.0.0.1:%d %s 2>&1",
-+					util.shellquote(bin), tonumber(info.port), util.shellquote(b.tag))) or ""
-+				local selects = out:match("Selects:(.*)$")
-+				if selects then
-+					e.running = true
-+					local current = {}
-+					for line in selects:gmatch("[^\r\n]+") do
-+						-- each line is "<index>   <outbound tag>", the tag itself may contain spaces
-+						local tag = line:match("^%s*%d+%s+(.-)%s*$")
-+						if tag and tag ~= "" then
-+							local id = node_of(tag)
-+							current[#current + 1] = { id = id, remarks = id and uci_get(id, "remarks") or tag }
++				-- random / roundRobin pick per connection: there is no "current" node to ask for, so they are not queried
++				local static = b.strategy == "random" or b.strategy == "roundRobin"
++				local current, answer = {}, static
++				if not static then
++					queried = queried + 1
++					local out = can_query and util.exec(string.format("%s api bi -t 2 --server=127.0.0.1:%d %s 2>&1",
++						util.shellquote(bin), tonumber(info.port), util.shellquote(b.tag))) or ""
++					local selects = out:match("Selects:(.*)$")
++					if selects then
++						answered = answered + 1
++						answer = true
++						for line in selects:gmatch("[^\r\n]+") do
++							-- each line is "<index>   <outbound tag>", the tag itself may contain spaces
++							local tag = line:match("^%s*%d+%s+(.-)%s*$")
++							if tag and tag ~= "" then
++								local id = node_of(tag)
++								current[#current + 1] = { id = id, remarks = id and uci_get(id, "remarks") or tag }
++							end
 +						end
 +					end
++				end
++				if answer then
 +					e.balancers[#e.balancers + 1] = {
 +						id = b.id,
 +						remarks = uci_get(b.id, "remarks") or b.id,
@@ -126,6 +150,28 @@ index 58359b9c..6d83cac7 100644
 +				end
 +			end
 +		end
++		e.running = answered > 0
++		-- a balancer answered, or none of them needs a query (all random / roundRobin): the info file is all there is to go by
++		if queried == 0 or answered > 0 then
++			e.state = "ok"
++		end
++		-- same rows as the status page builds: per rule its balancer and that balancer's fallback, then the balancers no rule uses
++		local by_id, used = {}, {}
++		for _, b in ipairs(e.balancers) do by_id[b.id] = b end
++		local function picked(b)
++			return b ~= nil and b.strategy ~= "random" and b.strategy ~= "roundRobin" and #b.current > 0
++		end
++		for _, r in ipairs(e.rules) do
++			local b = r.balancer and by_id[r.value]
++			if b then
++				used[b.id] = true
++				if picked(b) then e.connected = e.connected + 1 end
++				if picked(b.fallback_id and by_id[b.fallback_id]) then e.connected = e.connected + 1 end
++			end
++		end
++		for _, b in ipairs(e.balancers) do
++			if not used[b.id] and not b.fallback and picked(b) then e.connected = e.connected + 1 end
++		end
 +	end
 +	http_write_json(e)
 +end
@@ -133,28 +179,8 @@ index 58359b9c..6d83cac7 100644
  function connect_status()
  	local e = {}
  	e.use_time = ""
-diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua
-index f7d1c9e0..4d48efc7 100644
---- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua
-+++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua
-@@ -70,6 +70,7 @@ local doh_validate = function(self, value, t)
- end
- 
- m:appendTemplate("/global/status")
-+m:appendTemplate("/global/balancer_status")
- 
- s = m:section(NamedSection, "@global[0]", "global")
- 
-@@ -82,6 +83,7 @@ o.rmempty = false
- ---- Node
- o = s:taboption("Main", ListValue, "node", "<a style='color: red'>" .. translate("Node") .. "</a>")
- o.template = m:template_path("/cbi/nodes_listvalue")
-+o.description = '<div id="psw2-balancer-current" style="display:none"></div>'
- o:value("", translate("Close"))
- o.group = {""}
- 
 diff --git a/luci-app-passwall2/luasrc/passwall2/util_xray.lua b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
-index a40f78cb..40b6bbfd 100644
+index a40f78c..40b6bbf 100644
 --- a/luci-app-passwall2/luasrc/passwall2/util_xray.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
 @@ -2158,6 +2158,37 @@ function gen_config(var)
@@ -195,24 +221,86 @@ index a40f78cb..40b6bbfd 100644
  		local direct_outbound = {
  			protocol = "freedom",
  			tag = "direct",
-diff --git a/luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm b/luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm
+diff --git a/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm b/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm
 new file mode 100644
-index 00000000..826b157e
+index 0000000..3f99213
 --- /dev/null
-+++ b/luci-app-passwall2/luasrc/view/passwall2/global/balancer_status.htm
-@@ -0,0 +1,119 @@
++++ b/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm
+@@ -0,0 +1,237 @@
 +<%
-+local map = self.map
-+local api = map.api
++local api = require "luci.passwall2.api"
 +local jsonc = require "luci.jsonc"
 +-%>
++<%+header%>
++
++<style>
++	#psw2-balancer-box {
++		padding: 1rem 0;
++	}
++	#psw2-balancer-box .psw2-bal-note {
++		opacity: 0.65;
++	}
++	#psw2-balancer-box .psw2-bal-msg {
++		opacity: 0.8;
++	}
++	/* Loading skeleton: rows of a small block and a long bar, like the rows it stands for. */
++	#psw2-balancer-box .psw2-bal-skel {
++		display: grid;
++		gap: 0.9em;
++		max-width: 36em;
++		color: inherit;
++	}
++	#psw2-balancer-box .psw2-bal-skel .row {
++		display: grid;
++		grid-template-columns: 7em 1fr;
++		gap: 0.8em;
++		align-items: center;
++	}
++	#psw2-balancer-box .psw2-bal-skel .row > span {
++		display: block;
++		height: 1em;
++		border-radius: 100px;
++		/* fallback for browsers without color-mix(): a plain grey bar, no shine */
++		background: rgba(128, 128, 128, 0.2);
++		/* the shine takes its colours from the text colour, so it works on light and dark themes */
++		background: linear-gradient(90deg, color-mix(in srgb, currentColor 14%, transparent) 30%, color-mix(in srgb, currentColor 34%, transparent) 50%, color-mix(in srgb, currentColor 14%, transparent) 70%) 0 0 / 300% 100%;
++		animation: psw2-bal-shine 1.6s ease-in-out infinite;
++	}
++	#psw2-balancer-box .psw2-bal-skel .row:nth-child(2) > span {
++		animation-delay: 0.13s;
++	}
++	#psw2-balancer-box .psw2-bal-skel .row:nth-child(3) > span {
++		animation-delay: 0.26s;
++	}
++	@keyframes psw2-bal-shine {
++		from { background-position: 100% 0; }
++		to { background-position: 0 0; }
++	}
++	@media (prefers-reduced-motion: reduce) {
++		#psw2-balancer-box .psw2-bal-skel .row > span {
++			animation-play-state: paused;
++		}
++	}
++</style>
++
++<h2 name="content"><%:Status Details%></h2>
++<div class="cbi-map">
++	<p><a href="<%=api.url("settings")%>">&#8592; <%:Basic Settings%></a></p>
++	<div id="psw2-balancer-box">
++		<div id="psw2-balancer-skel" class="psw2-bal-skel" role="status" aria-label="<%=luci.util.pcdata(translate("Loading"))%>">
++			<div class="row"><span></span><span style="width: 46%"></span></div>
++			<div class="row"><span></span><span style="width: 70%"></span></div>
++			<div class="row"><span></span><span style="width: 55%"></span></div>
++		</div>
++		<div id="psw2-balancer-current" style="display:none"></div>
++		<div id="psw2-balancer-msg" class="psw2-bal-msg" style="display:none"></div>
++	</div>
++</div>
 +
 +<script type="text/javascript">
 +//<![CDATA[
-+	// Show, under the Main page "Node" option, which node each balancer of the running node currently picks.
++	// Which node each rule of the running main node ends up on, and which node each balancer currently picks.
 +	(function () {
-+		// This template is rendered before the "Node" option, so the container does not exist yet when the script runs: look it up lazily.
-+		let box = null;
 +		// Labels: "Default Node" / "<rule remarks> Node" / "<rule remarks> Fallback", joined with the same kind of colon as the translated "Current node: %s" (": " or a full-width colon)
 +		const sep = (<%=jsonc.stringify(translate("Current node: %s"))%>.match(/[:\uFF1A]\s*/) || [": "])[0].replace(/\s+$/, "");
 +		// what a rule that is not a balancer shows: the same words as the Node column of the Shunt Rule table
@@ -221,35 +309,48 @@ index 00000000..826b157e
 +			"_direct": <%=jsonc.stringify(translate("Direct Connection"))%>,
 +			"_blackhole": <%=jsonc.stringify(translate("Blackhole (Block)"))%>
 +		};
++		const text = {
++			error: <%=jsonc.stringify(translate("Unable to get the balancer status right now."))%>,
++			none: <%=jsonc.stringify(translate("No balancer status to show."))%>
++		};
 +
-+		function render(data) {
-+			// the rules are only worth showing while the core is running and answering
-+			if (!data || !data.running) {
-+				while (box.firstChild) box.removeChild(box.firstChild);
-+				box.style.display = "none";
-+				return;
-+			}
++		const skel = document.getElementById("psw2-balancer-skel");
++		const list = document.getElementById("psw2-balancer-current");
++		const msg = document.getElementById("psw2-balancer-msg");
++
++		// random / roundRobin pick per connection, so there is no single "current" node to show: the balancer is listed with its strategy instead
++		function isStatic(b) {
++			return b && (b.strategy === "random" || b.strategy === "roundRobin");
++		}
++		// a balancer gets a row when it is static or has a result; one that is still waiting for its first probe result is slotted in once it has one
++		function shown(b) {
++			return !!b && (isStatic(b) || (b.current && b.current.length > 0));
++		}
++		// a balancer that is waiting for its first probe result (only the ones that probe can have one)
++		function waiting(data) {
++			return (data.balancers || []).some(function (b) {
++				return !isStatic(b) && (!b.current || b.current.length === 0);
++			});
++		}
++
++		// the rows mirror the rules: the default node first, then the shunt rules as configured
++		function buildRows(data) {
 +			const all = data.balancers || [];
-+			// random / roundRobin pick per connection, so there is no single "current" node; no probe result yet: skipped for now,
-+			// it is slotted in at its place once the result is there
-+			const usable = function (b) {
-+				return b && b.strategy !== "random" && b.strategy !== "roundRobin" && b.current && b.current.length > 0;
-+			};
 +			const byId = {};
 +			all.forEach(function (b) { byId[b.id] = b; });
 +			const used = {};
 +			const rows = [];
-+			((data && data.rules) || []).forEach(function (r) {
++			(data.rules || []).forEach(function (r) {
 +				const who = r.name || "Default";
 +				if (r.balancer) {
 +					// a balancer: one level deeper than the Shunt Rule table, the node it is really using now
 +					const b = byId[r.value];
 +					if (!b) return;
 +					used[b.id] = true;
-+					if (usable(b)) rows.push({ label: who + " Node", b: b });
++					if (shown(b)) rows.push({ label: who + " Node", b: b });
 +					// and its fallback balancer, right below that rule (also when the rule itself has no result: that is when the fallback matters most)
 +					const fb = b.fallback_id && byId[b.fallback_id];
-+					if (usable(fb)) rows.push({ label: who + " Fallback", b: fb });
++					if (shown(fb)) rows.push({ label: who + " Fallback", b: fb });
 +				} else {
 +					// anything else: as the Shunt Rule table shows it, no link
 +					rows.push({ label: who + " Node", text: r.text !== undefined ? r.text : (special[r.value] || r.value) });
@@ -257,13 +358,28 @@ index 00000000..826b157e
 +			});
 +			// balancers that no rule uses (a pre-proxy, say): only worth a row of their own if they are not just somebody's fallback
 +			all.forEach(function (b) {
-+				if (!used[b.id] && !b.fallback && usable(b)) rows.push({ label: (b.remarks || b.id) + " Node", b: b });
++				if (!used[b.id] && !b.fallback && shown(b)) rows.push({ label: (b.remarks || b.id) + " Node", b: b });
 +			});
-+			while (box.firstChild) box.removeChild(box.firstChild);
-+			if (rows.length === 0) {
-+				box.style.display = "none";
-+				return;
-+			}
++			return rows;
++		}
++
++		// what to show for an answer of the server:
++		//   none  - nothing is running (or there is nothing to show): one sentence
++		//   error - the balancer info is there, but no balancer could be queried: one sentence
++		//   wait  - the balancers are up but have no probe result yet: the skeleton
++		//   list  - the rows
++		function decide(data) {
++			if (!data || data.state === "stopped") return { mode: "none" };
++			if (data.state === "error") return { mode: "error" };
++			if (data.state !== "ok") return { mode: "none" };
++			const rows = buildRows(data);
++			if (rows.length > 0) return { mode: "list", rows: rows };
++			if (waiting(data)) return { mode: "wait" };
++			return { mode: "none" };
++		}
++
++		function renderRows(rows) {
++			while (list.firstChild) list.removeChild(list.firstChild);
 +			rows.forEach(function (r) {
 +				// two columns (label | value) so that the values line up whatever the label widths are
 +				const label = document.createElement("span");
@@ -282,41 +398,69 @@ index 00000000..826b157e
 +						value.appendChild(document.createTextNode(name));
 +					}
 +					value.appendChild(document.createTextNode(" " + String.fromCharCode(0x2192) + " "));
-+					const strong = document.createElement("b");
-+					strong.textContent = b.current.map(function (c) { return c.remarks; }).join(", ");
-+					value.appendChild(strong);
++					if (isStatic(b)) {
++						const note = document.createElement("span");
++						note.className = "psw2-bal-note";
++						note.textContent = b.strategy;
++						value.appendChild(note);
++					} else {
++						const strong = document.createElement("b");
++						strong.textContent = b.current.map(function (c) { return c.remarks; }).join(", ");
++						value.appendChild(strong);
++					}
 +				} else {
 +					value.appendChild(document.createTextNode(r.text));
 +				}
-+				box.appendChild(label);
-+				box.appendChild(value);
++				list.appendChild(label);
++				list.appendChild(value);
 +			});
-+			box.style.display = "grid";
-+			box.style.gridTemplateColumns = "max-content 1fr";
-+			box.style.columnGap = "0.5em";
++		}
++
++		function showOnly(which) {
++			skel.style.display = which === "wait" ? "" : "none";
++			list.style.display = which === "list" ? "grid" : "none";
++			msg.style.display = (which === "error" || which === "none") ? "" : "none";
++			if (which === "list") {
++				list.style.gridTemplateColumns = "max-content 1fr";
++				list.style.columnGap = "0.5em";
++			}
++		}
++
++		let lastMode = null;
++		function apply(d) {
++			if (d.mode === "error") {
++				msg.textContent = text.error;
++			} else if (d.mode === "none") {
++				msg.textContent = text.none;
++			} else if (d.mode === "list") {
++				renderRows(d.rows);
++			}
++			showOnly(d.mode);
++			lastMode = d.mode;
 +		}
 +
 +		let busy = false;
 +		function refresh() {
-+			box = box || document.getElementById("psw2-balancer-current");
-+			if (!box || busy || document.hidden) return;
++			if (busy || document.hidden) return;
 +			busy = true;
 +			fetch('<%=api.url("balancer_status")%>', { credentials: "same-origin", cache: "no-store" })
 +				.then(function (r) { return r.json(); })
-+				.then(function (data) { render(data); })
-+				.catch(function (e) { console.log("psw2-balancer error:", e); })
++				.then(function (data) { apply(decide(data)); })
++				.catch(function (e) {
++					console.log("psw2-balancer error:", e);
++					// nothing shown yet: say so; otherwise keep what is on the screen until the next answer
++					if (lastMode === null) apply({ mode: "error" });
++				})
 +				.then(function () { busy = false; });
 +		}
 +
-+		if (document.readyState === "loading") {
-+			document.addEventListener("DOMContentLoaded", refresh);
-+		} else {
-+			refresh();
-+		}
++		refresh();
 +		// the balancer probes every minute or so, so there is no point in asking more often than this
 +		window.setInterval(refresh, 30000);
-+		// catch up right away when the tab becomes visible again
++		// catch up right away when the page becomes visible again
 +		document.addEventListener("visibilitychange", refresh);
 +	})();
 +//]]>
 +</script>
++
++<%+footer%>
