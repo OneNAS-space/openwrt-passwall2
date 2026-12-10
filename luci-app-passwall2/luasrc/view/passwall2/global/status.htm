@@ -59,6 +59,49 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 		cursor: pointer;
 	}
 
+	/* The cards keep their size and wrap to the next row when they do not fit (instead of shrinking), and every card is as tall as the
+	   tallest one. --psw2-card-min is the narrowest a card gets: lower it to get more cards in a row, raise it for fewer. */
+	.pure-g.status {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(var(--psw2-card-min, 15rem), 1fr));
+		grid-auto-rows: 1fr;
+		letter-spacing: normal;
+	}
+	.pure-g.status > div {
+		display: flex;
+		width: auto;
+	}
+	.pure-g.status > div > .block {
+		flex: 1 1 auto;
+		min-width: 0;
+		flex-wrap: nowrap;
+		align-items: center;
+	}
+	.pure-g.status .block > .pure-u-1-3 {
+		width: auto;
+		flex: 0 0 auto;
+	}
+	.pure-g.status .block > .pure-u-2-3 {
+		width: auto;
+		flex: 1 1 0;
+		min-width: 0;
+	}
+	.block svg {
+		width: 48px;
+		height: auto;
+	}
+	/* the second line of a card (RUNNING, 123 ms, ...) a little smaller than the title above it */
+	.block h4 span {
+		font-size: 0.8rem;
+	}
+	/* nothing but the Core card while the core is not running, and then it takes the whole row */
+	.pure-g.status.psw2-core-off {
+		grid-template-columns: 1fr;
+	}
+	.pure-g.status.psw2-core-off > div:not(#status_core_card) {
+		display: none;
+	}
+
 	@media screen and (max-width: 720px) {
 		.block {
 			margin: 0.2rem;
@@ -75,7 +118,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 	}
 
 	@media screen and (max-width: 480px) {
-		.block img {
+		.block img, .block svg {
 			width: 36px;
 		}
 	}
@@ -83,7 +126,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 </style>
 
 <fieldset id="_passwall2_status_fieldset" class="cbi-section">
-	<div class="pure-g status">
+	<div class="pure-g status psw2-core-off">
 		<div class="pure-u-1-4" id="status_core_card">
 			<div class="block pure-g">
 				<div class="pure-u-1-3">
@@ -104,7 +147,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 					</div>
 				</div>
 				<div class="pure-u-2-3">
-					<h4 id="status_baidu"><%:Baidu Connection%><br /><span id="_baidu_status" class="red"><%:Touch Check%></span></h4>
+					<h4 id="status_baidu">Baidu<br /><span id="_baidu_status" class="red"><%:Click to test%></span></h4>
 				</div>
 			</div>
 		</div>
@@ -116,7 +159,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 					</div>
 				</div>
 				<div class="pure-u-2-3">
-					<h4 id="status_google"><%:Google Connection%><br /><span id="_google_status" class="red"><%:Touch Check%></span></h4>
+					<h4 id="status_google">Google<br /><span id="_google_status" class="red"><%:Click to test%></span></h4>
 				</div>
 			</div>
 		</div>
@@ -128,7 +171,19 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 						</div>
 				</div>
 				<div class="pure-u-2-3">
-					<h4 id="status_github"><%:GitHub Connection%><br /><span id="_github_status" class="red"><%:Touch Check%></span></h4>
+					<h4 id="status_github">GitHub<br /><span id="_github_status" class="red"><%:Click to test%></span></h4>
+				</div>
+			</div>
+		</div>
+		<div class="pure-u-1-4 check" id="status_details_card" onclick="window.location.href='<%=api.url("status_details")%>'">
+			<div class="block pure-g">
+				<div class="pure-u-1-3">
+					<div class="img-con">
+						<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#65CA8F"/><g transform="translate(24 24) scale(0.6) translate(-24 -24)" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><circle cx="10" cy="24" r="5"/><circle cx="38" cy="10" r="5"/><circle cx="38" cy="38" r="5"/><path d="M15 22L33 12M15 26L33 36"/></g></svg>
+					</div>
+				</div>
+				<div class="pure-u-2-3">
+					<h4 id="status_details"><%:Status Details%><br /><span id="_details_status" class="yellow"><%:Probing...%></span></h4>
 				</div>
 			</div>
 		</div>
@@ -173,15 +228,71 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 							status_node.appendChild(st);
 						}
 					}
+					details_core(data);
 				}
 			});
+
+		// ---- Status Details card: how many rules are connected to a node that a balancer has picked ----
+		// While the core is not running only the Core card is shown, so the card has nothing to say then.
+		var details = { running: false, data: null, failed: false, busy: false };
+		function details_set(cls, txt) {
+			var s = document.getElementById('_details_status');
+			if (s) {
+				s.className = cls;
+				s.textContent = txt;
+			}
+		}
+		function details_render() {
+			if (!details.running) return;
+			var d = details.data;
+			if (details.failed || (d && d.state === 'error')) {
+				details_set('red', '<%:Unavailable%>');
+			} else if (!d) {
+				details_set('yellow', '<%:Probing...%>');
+			} else if (d.connected > 0) {
+				details_set('green', d.connected + ' <%:Nodes%>');
+			} else if ((d.balancers || []).some(function (b) {
+				return b.strategy !== 'random' && b.strategy !== 'roundRobin' && !(b.current && b.current.length);
+			})) {
+				// a balancer is up but has no probe result yet
+				details_set('yellow', '<%:Probing...%>');
+			} else {
+				details_set('yellow', '0 <%:Nodes%>');
+			}
+		}
+		function details_refresh() {
+			if (details.busy || document.hidden || !details.running) return;
+			details.busy = true;
+			fetch('<%=api.url("balancer_status")%>', { credentials: 'same-origin', cache: 'no-store' })
+				.then(function (r) { return r.json(); })
+				.then(function (d) { details.data = d; details.failed = false; })
+				.catch(function () { details.failed = true; })
+				.then(function () { details.busy = false; details_render(); });
+		}
+		function details_core(data) {
+			var running = !!data['global_status'];
+			var cards = document.querySelector('.pure-g.status');
+			if (cards) cards.classList.toggle('psw2-core-off', !running);
+			var was = details.running;
+			details.running = running;
+			if (running && !was) {
+				// just started: forget the old answer and ask right away
+				details.data = null;
+				details.failed = false;
+				details_set('yellow', '<%:Probing...%>');
+				details_refresh();
+			}
+		}
+		// the balancer probes every minute or so, so there is no point in asking more often than this
+		window.setInterval(details_refresh, 30000);
+		document.addEventListener('visibilitychange', details_refresh);
 
 		function check_connect(type, url) {
 			var s = document.getElementById('_' + type + '_status');
 			if (s) {
 				var div = s.parentNode.parentNode.parentNode.parentNode;
 				div.removeAttribute('onclick');
-				s.innerHTML = '<%:Check...%>';
+				s.innerHTML = '<%:Testing...%>';
 				var sendDate = (new Date()).getTime();
 				XHR.get('<%=api.url("connect_status")%>', {
 						type: type,
@@ -200,11 +311,11 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 							s.innerHTML = use_time + " ms";
 						} else if (rv.status) {
 							s.className="green";
-							s.innerHTML = "<%:Working...%>";
+							s.innerHTML = "<%:Reachable%>";
 						}
 						else {
 							s.className="red";
-							s.innerHTML = '<%:Problem detected!%>';
+							s.innerHTML = '<%:Unreachable%>';
 						}
 						div.setAttribute('onclick','check_connect("' + type + '","' + url + '")');
 					}

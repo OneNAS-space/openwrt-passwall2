@@ -1,0 +1,237 @@
+<%
+local api = require "luci.passwall2.api"
+local jsonc = require "luci.jsonc"
+-%>
+<%+header%>
+
+<style>
+	#psw2-balancer-box {
+		padding: 1rem 0;
+	}
+	#psw2-balancer-box .psw2-bal-note {
+		opacity: 0.65;
+	}
+	#psw2-balancer-box .psw2-bal-msg {
+		opacity: 0.8;
+	}
+	/* Loading skeleton: rows of a small block and a long bar, like the rows it stands for. */
+	#psw2-balancer-box .psw2-bal-skel {
+		display: grid;
+		gap: 0.9em;
+		max-width: 36em;
+		color: inherit;
+	}
+	#psw2-balancer-box .psw2-bal-skel .row {
+		display: grid;
+		grid-template-columns: 7em 1fr;
+		gap: 0.8em;
+		align-items: center;
+	}
+	#psw2-balancer-box .psw2-bal-skel .row > span {
+		display: block;
+		height: 1em;
+		border-radius: 100px;
+		/* fallback for browsers without color-mix(): a plain grey bar, no shine */
+		background: rgba(128, 128, 128, 0.2);
+		/* the shine takes its colours from the text colour, so it works on light and dark themes */
+		background: linear-gradient(90deg, color-mix(in srgb, currentColor 14%, transparent) 30%, color-mix(in srgb, currentColor 34%, transparent) 50%, color-mix(in srgb, currentColor 14%, transparent) 70%) 0 0 / 300% 100%;
+		animation: psw2-bal-shine 1.6s ease-in-out infinite;
+	}
+	#psw2-balancer-box .psw2-bal-skel .row:nth-child(2) > span {
+		animation-delay: 0.13s;
+	}
+	#psw2-balancer-box .psw2-bal-skel .row:nth-child(3) > span {
+		animation-delay: 0.26s;
+	}
+	@keyframes psw2-bal-shine {
+		from { background-position: 100% 0; }
+		to { background-position: 0 0; }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		#psw2-balancer-box .psw2-bal-skel .row > span {
+			animation-play-state: paused;
+		}
+	}
+</style>
+
+<h2 name="content"><%:Status Details%></h2>
+<div class="cbi-map">
+	<p><a href="<%=api.url("settings")%>">&#8592; <%:Basic Settings%></a></p>
+	<div id="psw2-balancer-box">
+		<div id="psw2-balancer-skel" class="psw2-bal-skel" role="status" aria-label="<%=luci.util.pcdata(translate("Loading"))%>">
+			<div class="row"><span></span><span style="width: 46%"></span></div>
+			<div class="row"><span></span><span style="width: 70%"></span></div>
+			<div class="row"><span></span><span style="width: 55%"></span></div>
+		</div>
+		<div id="psw2-balancer-current" style="display:none"></div>
+		<div id="psw2-balancer-msg" class="psw2-bal-msg" style="display:none"></div>
+	</div>
+</div>
+
+<script type="text/javascript">
+//<![CDATA[
+	// Which node each rule of the running main node ends up on, and which node each balancer currently picks.
+	(function () {
+		// Labels: "Default Node" / "<rule remarks> Node" / "<rule remarks> Fallback", joined with the same kind of colon as the translated "Current node: %s" (": " or a full-width colon)
+		const sep = (<%=jsonc.stringify(translate("Current node: %s"))%>.match(/[:\uFF1A]\s*/) || [": "])[0].replace(/\s+$/, "");
+		// what a rule that is not a balancer shows: the same words as the Node column of the Shunt Rule table
+		const special = {
+			"_default": <%=jsonc.stringify(translate("Use default node"))%>,
+			"_direct": <%=jsonc.stringify(translate("Direct Connection"))%>,
+			"_blackhole": <%=jsonc.stringify(translate("Blackhole (Block)"))%>
+		};
+		const text = {
+			error: <%=jsonc.stringify(translate("Unable to get the balancer status right now."))%>,
+			none: <%=jsonc.stringify(translate("No balancer status to show."))%>
+		};
+
+		const skel = document.getElementById("psw2-balancer-skel");
+		const list = document.getElementById("psw2-balancer-current");
+		const msg = document.getElementById("psw2-balancer-msg");
+
+		// random / roundRobin pick per connection, so there is no single "current" node to show: the balancer is listed with its strategy instead
+		function isStatic(b) {
+			return b && (b.strategy === "random" || b.strategy === "roundRobin");
+		}
+		// a balancer gets a row when it is static or has a result; one that is still waiting for its first probe result is slotted in once it has one
+		function shown(b) {
+			return !!b && (isStatic(b) || (b.current && b.current.length > 0));
+		}
+		// a balancer that is waiting for its first probe result (only the ones that probe can have one)
+		function waiting(data) {
+			return (data.balancers || []).some(function (b) {
+				return !isStatic(b) && (!b.current || b.current.length === 0);
+			});
+		}
+
+		// the rows mirror the rules: the default node first, then the shunt rules as configured
+		function buildRows(data) {
+			const all = data.balancers || [];
+			const byId = {};
+			all.forEach(function (b) { byId[b.id] = b; });
+			const used = {};
+			const rows = [];
+			(data.rules || []).forEach(function (r) {
+				const who = r.name || "Default";
+				if (r.balancer) {
+					// a balancer: one level deeper than the Shunt Rule table, the node it is really using now
+					const b = byId[r.value];
+					if (!b) return;
+					used[b.id] = true;
+					if (shown(b)) rows.push({ label: who + " Node", b: b });
+					// and its fallback balancer, right below that rule (also when the rule itself has no result: that is when the fallback matters most)
+					const fb = b.fallback_id && byId[b.fallback_id];
+					if (shown(fb)) rows.push({ label: who + " Fallback", b: fb });
+				} else {
+					// anything else: as the Shunt Rule table shows it, no link
+					rows.push({ label: who + " Node", text: r.text !== undefined ? r.text : (special[r.value] || r.value) });
+				}
+			});
+			// balancers that no rule uses (a pre-proxy, say): only worth a row of their own if they are not just somebody's fallback
+			all.forEach(function (b) {
+				if (!used[b.id] && !b.fallback && shown(b)) rows.push({ label: (b.remarks || b.id) + " Node", b: b });
+			});
+			return rows;
+		}
+
+		// what to show for an answer of the server:
+		//   none  - nothing is running (or there is nothing to show): one sentence
+		//   error - the balancer info is there, but no balancer could be queried: one sentence
+		//   wait  - the balancers are up but have no probe result yet: the skeleton
+		//   list  - the rows
+		function decide(data) {
+			if (!data || data.state === "stopped") return { mode: "none" };
+			if (data.state === "error") return { mode: "error" };
+			if (data.state !== "ok") return { mode: "none" };
+			const rows = buildRows(data);
+			if (rows.length > 0) return { mode: "list", rows: rows };
+			if (waiting(data)) return { mode: "wait" };
+			return { mode: "none" };
+		}
+
+		function renderRows(rows) {
+			while (list.firstChild) list.removeChild(list.firstChild);
+			rows.forEach(function (r) {
+				// two columns (label | value) so that the values line up whatever the label widths are
+				const label = document.createElement("span");
+				label.textContent = r.label + sep;
+				const value = document.createElement("span");
+				if (r.b) {
+					// the group is what the user edits (the nodes inside it come from subscriptions), so the group name links to its config page
+					const b = r.b;
+					const name = b.remarks || b.id;
+					if (typeof b.url === "string" && b.url.charAt(0) === "/") {
+						const a = document.createElement("a");
+						a.href = b.url;
+						a.textContent = name;
+						value.appendChild(a);
+					} else {
+						value.appendChild(document.createTextNode(name));
+					}
+					value.appendChild(document.createTextNode(" " + String.fromCharCode(0x2192) + " "));
+					if (isStatic(b)) {
+						const note = document.createElement("span");
+						note.className = "psw2-bal-note";
+						note.textContent = b.strategy;
+						value.appendChild(note);
+					} else {
+						const strong = document.createElement("b");
+						strong.textContent = b.current.map(function (c) { return c.remarks; }).join(", ");
+						value.appendChild(strong);
+					}
+				} else {
+					value.appendChild(document.createTextNode(r.text));
+				}
+				list.appendChild(label);
+				list.appendChild(value);
+			});
+		}
+
+		function showOnly(which) {
+			skel.style.display = which === "wait" ? "" : "none";
+			list.style.display = which === "list" ? "grid" : "none";
+			msg.style.display = (which === "error" || which === "none") ? "" : "none";
+			if (which === "list") {
+				list.style.gridTemplateColumns = "max-content 1fr";
+				list.style.columnGap = "0.5em";
+			}
+		}
+
+		let lastMode = null;
+		function apply(d) {
+			if (d.mode === "error") {
+				msg.textContent = text.error;
+			} else if (d.mode === "none") {
+				msg.textContent = text.none;
+			} else if (d.mode === "list") {
+				renderRows(d.rows);
+			}
+			showOnly(d.mode);
+			lastMode = d.mode;
+		}
+
+		let busy = false;
+		function refresh() {
+			if (busy || document.hidden) return;
+			busy = true;
+			fetch('<%=api.url("balancer_status")%>', { credentials: "same-origin", cache: "no-store" })
+				.then(function (r) { return r.json(); })
+				.then(function (data) { apply(decide(data)); })
+				.catch(function (e) {
+					console.log("psw2-balancer error:", e);
+					// nothing shown yet: say so; otherwise keep what is on the screen until the next answer
+					if (lastMode === null) apply({ mode: "error" });
+				})
+				.then(function () { busy = false; });
+		}
+
+		refresh();
+		// the balancer probes every minute or so, so there is no point in asking more often than this
+		window.setInterval(refresh, 30000);
+		// catch up right away when the page becomes visible again
+		document.addEventListener("visibilitychange", refresh);
+	})();
+//]]>
+</script>
+
+<%+footer%>

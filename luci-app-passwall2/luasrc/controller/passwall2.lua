@@ -51,6 +51,7 @@ function index()
 	entry({"admin", "services", appname, "socks_config"}, cbi(appname .. "/client/socks_config")).leaf = true
 	entry({"admin", "services", appname, "acl"}, cbi(appname .. "/client/acl"), _("Access control"), 98).leaf = true
 	entry({"admin", "services", appname, "acl_config"}, cbi(appname .. "/client/acl_config")).leaf = true
+	entry({"admin", "services", appname, "status_details"}, template(appname .. "/global/status_details")).leaf = true
 	entry({"admin", "services", appname, "log"}, template(appname .. "/log/log"), _("Runtime Logs"), 999).leaf = true
 
 	--[[ Server ]]
@@ -325,11 +326,17 @@ function socks_status()
 end
 
 -- Which node does each balancer of the running main node currently pick (needs xray with RoutingService, see util_xray.lua)
+-- state: "stopped" (no balancer info: the service is not running or the main node has no balancer), "error" (the info is there but
+-- no balancer could be queried), "ok" (a balancer answered, or none needs a query). running = at least one balancer answered.
+-- connected = how many rows of the status page end in a node that a balancer has picked (a fallback counts as a row, Direct and
+-- "Use default node" rows and balancers without a "current" node, i.e. random / roundRobin, do not). The status card shows it.
 function balancer_status()
-	local e = { running = false, balancers = {}, rules = {} }
+	local e = { state = "stopped", running = false, connected = 0, balancers = {}, rules = {} }
 	local info = jsonParse(fs.readfile(api.TMP_PATH .. "/balancer_info") or "")
 	local bin = api.get_app_path("xray")
-	if type(info) == "table" and tonumber(info.port) and type(info.balancers) == "table" and bin and fs.access(bin, "x") then
+	if type(info) == "table" and tonumber(info.port) and type(info.balancers) == "table" then
+		local can_query = bin and fs.access(bin, "x")
+		e.state = "error"
 		local node_ids = {}
 		uci_foreach("nodes", function(n)
 			node_ids[#node_ids + 1] = n[".name"]
@@ -382,22 +389,31 @@ function balancer_status()
 			end
 			return best
 		end
+		local queried, answered = 0, 0
 		for _, b in ipairs(info.balancers) do
 			if type(b.tag) == "string" then
-				local out = util.exec(string.format("%s api bi -t 2 --server=127.0.0.1:%d %s 2>&1",
-					util.shellquote(bin), tonumber(info.port), util.shellquote(b.tag))) or ""
-				local selects = out:match("Selects:(.*)$")
-				if selects then
-					e.running = true
-					local current = {}
-					for line in selects:gmatch("[^\r\n]+") do
-						-- each line is "<index>   <outbound tag>", the tag itself may contain spaces
-						local tag = line:match("^%s*%d+%s+(.-)%s*$")
-						if tag and tag ~= "" then
-							local id = node_of(tag)
-							current[#current + 1] = { id = id, remarks = id and uci_get(id, "remarks") or tag }
+				-- random / roundRobin pick per connection: there is no "current" node to ask for, so they are not queried
+				local static = b.strategy == "random" or b.strategy == "roundRobin"
+				local current, answer = {}, static
+				if not static then
+					queried = queried + 1
+					local out = can_query and util.exec(string.format("%s api bi -t 2 --server=127.0.0.1:%d %s 2>&1",
+						util.shellquote(bin), tonumber(info.port), util.shellquote(b.tag))) or ""
+					local selects = out:match("Selects:(.*)$")
+					if selects then
+						answered = answered + 1
+						answer = true
+						for line in selects:gmatch("[^\r\n]+") do
+							-- each line is "<index>   <outbound tag>", the tag itself may contain spaces
+							local tag = line:match("^%s*%d+%s+(.-)%s*$")
+							if tag and tag ~= "" then
+								local id = node_of(tag)
+								current[#current + 1] = { id = id, remarks = id and uci_get(id, "remarks") or tag }
+							end
 						end
 					end
+				end
+				if answer then
 					e.balancers[#e.balancers + 1] = {
 						id = b.id,
 						remarks = uci_get(b.id, "remarks") or b.id,
@@ -409,6 +425,28 @@ function balancer_status()
 					}
 				end
 			end
+		end
+		e.running = answered > 0
+		-- a balancer answered, or none of them needs a query (all random / roundRobin): the info file is all there is to go by
+		if queried == 0 or answered > 0 then
+			e.state = "ok"
+		end
+		-- same rows as the status page builds: per rule its balancer and that balancer's fallback, then the balancers no rule uses
+		local by_id, used = {}, {}
+		for _, b in ipairs(e.balancers) do by_id[b.id] = b end
+		local function picked(b)
+			return b ~= nil and b.strategy ~= "random" and b.strategy ~= "roundRobin" and #b.current > 0
+		end
+		for _, r in ipairs(e.rules) do
+			local b = r.balancer and by_id[r.value]
+			if b then
+				used[b.id] = true
+				if picked(b) then e.connected = e.connected + 1 end
+				if picked(b.fallback_id and by_id[b.fallback_id]) then e.connected = e.connected + 1 end
+			end
+		end
+		for _, b in ipairs(e.balancers) do
+			if not used[b.id] and not b.fallback and picked(b) then e.connected = e.connected + 1 end
 		end
 	end
 	http_write_json(e)
