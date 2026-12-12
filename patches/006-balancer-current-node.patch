@@ -26,7 +26,7 @@ none has a result the page shows a loading skeleton, and one sentence
 when the balancers cannot be queried.
 ---
 diff --git a/luci-app-passwall2/luasrc/controller/passwall2.lua b/luci-app-passwall2/luasrc/controller/passwall2.lua
-index 58359b9..f78c826 100644
+index 58359b9c..f78c8261 100644
 --- a/luci-app-passwall2/luasrc/controller/passwall2.lua
 +++ b/luci-app-passwall2/luasrc/controller/passwall2.lua
 @@ -51,6 +51,7 @@ function index()
@@ -180,10 +180,10 @@ index 58359b9..f78c826 100644
  	local e = {}
  	e.use_time = ""
 diff --git a/luci-app-passwall2/luasrc/passwall2/util_xray.lua b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
-index a40f78c..40b6bbf 100644
+index 341a6b62..8dcccada 100644
 --- a/luci-app-passwall2/luasrc/passwall2/util_xray.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
-@@ -2158,6 +2158,37 @@ function gen_config(var)
+@@ -2157,6 +2157,37 @@ function gen_config(var)
  			}
  		}
  
@@ -223,7 +223,7 @@ index a40f78c..40b6bbf 100644
  			tag = "direct",
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm b/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm
 new file mode 100644
-index 0000000..3f99213
+index 00000000..3f99213c
 --- /dev/null
 +++ b/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm
 @@ -0,0 +1,237 @@
