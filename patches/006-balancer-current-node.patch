@@ -287,7 +287,7 @@ index 00000000..3f99213c
 +<div class="cbi-map">
 +	<p><a href="<%=api.url("settings")%>">&#8592; <%:Basic Settings%></a></p>
 +	<div id="psw2-balancer-box">
-+		<div id="psw2-balancer-skel" class="psw2-bal-skel" role="status" aria-label="<%=luci.util.pcdata(translate("Loading"))%>">
++		<div id="psw2-balancer-skel" class="psw2-bal-skel" role="status" aria-label="<%=luci.xml.pcdata(translate("Loading"))%>">
 +			<div class="row"><span></span><span style="width: 46%"></span></div>
 +			<div class="row"><span></span><span style="width: 70%"></span></div>
 +			<div class="row"><span></span><span style="width: 55%"></span></div>
