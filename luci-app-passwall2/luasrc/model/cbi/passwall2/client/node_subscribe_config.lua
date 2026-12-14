@@ -175,7 +175,7 @@ local function global_discard_description()
 	-- Show the global discard list this one is added to (read the same way subscribe.lua does).
 	-- Keep in sync with uses_discard_list() in subscribe.lua: the global list only counts in modes 1, 3 and 4.
 	local util = require "luci.util"
- local xml = require "luci.xml"
+	local xml = require "luci.xml"
 	local gmode = api.uci_get_c("@global_subscribe[0]", "filter_keyword_mode")
 	local gwords = api.uci_get_c("@global_subscribe[0]", "filter_discard_list")
 	if type(gwords) == "string" then gwords = { gwords } end
