@@ -13,7 +13,7 @@ ifup events that come together end in one restart, and an ifup that arrives
 while a restart is running makes it run once more instead of being dropped.
 ---
 diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua
-index 1b3b8786..9466b998 100644
+index 1b3b878..9466b99 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua
 @@ -21,8 +21,12 @@ o.default = 1
@@ -32,25 +32,31 @@ index 1b3b8786..9466b998 100644
  
  for index, value in ipairs({"stop", "start", "restart"}) do
 diff --git a/luci-app-passwall2/root/etc/hotplug.d/iface/98-passwall2 b/luci-app-passwall2/root/etc/hotplug.d/iface/98-passwall2
-index 81883bfd..45d39016 100644
+index b07aa2e..1813fa3 100644
 --- a/luci-app-passwall2/root/etc/hotplug.d/iface/98-passwall2
 +++ b/luci-app-passwall2/root/etc/hotplug.d/iface/98-passwall2
-@@ -5,19 +5,23 @@
+@@ -4,13 +4,11 @@
  
  . /usr/share/passwall2/utils.sh
  
--[ -f "${LOCK_PATH}/${CONFIG}_ready.lock" ] || exit 0
 -[ "$(get_cache_var "ENABLED_DEFAULT_ACL")" = "1" ] || [ "$(get_cache_var "ENABLED_ACLS")" = "1" ] || exit 0
--
+ USE_TABLES=$(get_cache_var "USE_TABLES")
+ 
+ # LAN address and upstream PD updates can arrive on non-default interfaces.
+-[ -n "$USE_TABLES" ] && { "${APP_PATH}/${USE_TABLES}.sh" update_lan_sets >/dev/null 2>&1 & }
++transparent_proxy_running && [ -n "$USE_TABLES" ] && { "${APP_PATH}/${USE_TABLES}.sh" update_lan_sets >/dev/null 2>&1 & }
+ 
+-[ -f "${LOCK_PATH}/${CONFIG}_ready.lock" ] || exit 0
+ [ -n "$DEVICE" ] || exit 0
+ 
  default_device=$(ip route show default 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); break } exit }')
- default6_device=$(ip -6 route show default 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); break } exit }')
+@@ -18,10 +16,17 @@ default6_device=$(ip -6 route show default 2>/dev/null | awk '{ for (i = 1; i <
  [ "$default_device" = "$DEVICE" ] || [ "$default6_device" = "$DEVICE" ] || exit 0
  
  if [ "$ACTION" = "ifupdate" ]; then
 +	# While booting, the WAN sets are refreshed by the boot process after the start.
 +	[ -f "${LOCK_PATH}/${CONFIG}_ready.lock" ] || exit 0
 +	transparent_proxy_running || exit 0
- 	USE_TABLES=$(get_cache_var "USE_TABLES")
  	[ -n "$USE_TABLES" ] && { "${APP_PATH}/${USE_TABLES}.sh" update_wan_sets >/dev/null 2>&1 & }
  	exit 0
  fi
@@ -62,7 +68,7 @@ index 81883bfd..45d39016 100644
  mkdir -p "$LOCK_PATH" || {
  	logger -p err -t network -s "${CONFIG}: cannot create lock directory $LOCK_PATH"
  	exit 1
-@@ -28,12 +32,21 @@ mkdir -p "$LOCK_PATH" || {
+@@ -32,12 +37,21 @@ mkdir -p "$LOCK_PATH" || {
  		logger -p err -t network -s "${CONFIG}: cannot open ifup lock"
  		exit 1
  	}
@@ -88,7 +94,7 @@ index 81883bfd..45d39016 100644
  
  exit 0
 diff --git a/luci-app-passwall2/root/etc/hotplug.d/ntp/30-passwall2-resync b/luci-app-passwall2/root/etc/hotplug.d/ntp/30-passwall2-resync
-index 8d7c6424..03e840b2 100644
+index 8d7c642..03e840b 100644
 --- a/luci-app-passwall2/root/etc/hotplug.d/ntp/30-passwall2-resync
 +++ b/luci-app-passwall2/root/etc/hotplug.d/ntp/30-passwall2-resync
 @@ -13,10 +13,11 @@ offset=${offset%.*}
@@ -109,7 +115,7 @@ index 8d7c6424..03e840b2 100644
 +/etc/init.d/${CONFIG} restart >/dev/null 2>&1 &
 +logger -p notice -t network -s "${CONFIG}: restart after NTP time step (${offset}s)"
 diff --git a/luci-app-passwall2/root/etc/init.d/passwall2 b/luci-app-passwall2/root/etc/init.d/passwall2
-index e9322422..96feb0ca 100755
+index e932242..96feb0c 100755
 --- a/luci-app-passwall2/root/etc/init.d/passwall2
 +++ b/luci-app-passwall2/root/etc/init.d/passwall2
 @@ -26,13 +26,32 @@ unset_lock() {
@@ -150,7 +156,7 @@ index e9322422..96feb0ca 100755
  
  boot() {
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/app.sh b/luci-app-passwall2/root/usr/share/passwall2/app.sh
-index 7a2ed189..9f424c3e 100755
+index 7a2ed18..9f424c3 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/app.sh
 +++ b/luci-app-passwall2/root/usr/share/passwall2/app.sh
 @@ -1091,6 +1091,8 @@ get_config() {
@@ -163,7 +169,7 @@ index 7a2ed189..9f424c3e 100755
  	# nslookup uses UDP; TCP direct DNS remains configured for the proxy cores.
  	if [ "$DIRECT_DNS_PROTO" = "udp" ]; then
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/utils.sh b/luci-app-passwall2/root/usr/share/passwall2/utils.sh
-index 76c84a94..09692205 100755
+index f80b02d..60abd9f 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/utils.sh
 +++ b/luci-app-passwall2/root/usr/share/passwall2/utils.sh
 @@ -420,6 +420,65 @@ kill_all() {
