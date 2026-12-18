@@ -10,7 +10,7 @@ text overflow.
  1 file changed, 12 insertions(+), 56 deletions(-)
 
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/cbi/nodes_listvalue_com.htm b/luci-app-passwall2/luasrc/view/passwall2/cbi/nodes_listvalue_com.htm
-index 3eb061cb..8e6ce90e 100644
+index 0a31ca72..31e1b529 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/cbi/nodes_listvalue_com.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/cbi/nodes_listvalue_com.htm
 @@ -84,11 +84,17 @@
@@ -31,7 +31,7 @@ index 3eb061cb..8e6ce90e 100644
  .lv-dropdown-panel {
  	position: fixed;
  	top: 0;
-@@ -328,8 +334,10 @@
+@@ -343,8 +349,10 @@
  			const panelRadius = styleSelect.borderRadius;
  			const optionColor = colors.backgroundColor;
  			const titleColor = lv_getColorSchema(optionColor) === "light" ? lv_darker(optionColor, 30) : lv_lighter(optionColor, 30)
@@ -44,7 +44,7 @@ index 3eb061cb..8e6ce90e 100644
  			const optionStyleCSS = [`#${CSS.escape(cbid + ".panel")}  {`, lv_style2Css(styleOption, styleNames), `background-color: ${optionColor};`, `color: ${colors.color};`, `border-radius: ${panelRadius};`, `color-scheme: ${styleSelect.colorScheme};`, `--lv-selected-background: ${colors.selectedBackground};`, `--lv-selected-color: ${colors.selectedColor};`, `--lv-hover-background: ${titleColor};`, "}"]
  			const titleStyleCSS = [`#${CSS.escape(cbid + ".panel")} .lv-group-title  {`, `background-color: ${titleColor} !important;`, `color: ${colors.color};`, "}"]
  			styleNode.textContent = [].concat(selectStyleCSS, optionStyleCSS, titleStyleCSS).join("\n")
-@@ -757,52 +765,9 @@
+@@ -782,52 +790,9 @@
  		}, { passive: false });
  	}
  
@@ -99,7 +99,7 @@ index 3eb061cb..8e6ce90e 100644
  	}
  
  	const lv_adaptiveControls = new Set();
-@@ -810,14 +775,6 @@
+@@ -835,14 +800,6 @@
  		lv_adaptiveControls.add(cbid);
  		lv_adaptiveStyle(cbid);
  	}
@@ -114,7 +114,7 @@ index 3eb061cb..8e6ce90e 100644
  	let lv_adaptiveTicking = false;
  	window.addEventListener("resize", () => {
  		if (!lv_adaptiveTicking) {
-@@ -825,7 +782,6 @@
+@@ -850,7 +807,6 @@
  			requestAnimationFrame(() => {
  				lv_adaptiveControls.forEach(cbid => {
  					lv_adaptiveStyle(cbid);
