@@ -8,10 +8,10 @@ Subject: [PATCH] Encode node select value in URL construction
  1 file changed, 7 insertions(+), 3 deletions(-)
 
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/global/footer.htm b/luci-app-passwall2/luasrc/view/passwall2/global/footer.htm
-index 5b252c78..6bf50095 100644
+index 266397b4..66501380 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/global/footer.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/global/footer.htm
-@@ -88,9 +88,13 @@
+@@ -119,9 +119,13 @@ local sid = "@global[0]"
  		if (!node_select_value || node_select_value.indexOf("_default") === 0 || node_select_value.indexOf("_direct") === 0 || node_select_value.indexOf("_blackhole") === 0) {
  			return;
  		}
@@ -27,7 +27,7 @@ index 5b252c78..6bf50095 100644
  		}
  		location.href = to_url;
  	}
-@@ -223,4 +227,4 @@
+@@ -255,4 +259,4 @@ local sid = "@global[0]"
  		waitStable();
  	})();
  	//]]>
