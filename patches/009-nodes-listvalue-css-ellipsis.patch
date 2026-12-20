@@ -1,124 +1,27 @@
 From 4f7147d07f0f3b80ba87ec0f0204183874280dba Mon Sep 17 00:00:00 2001
 From: Jackie Han <jackie.han@gmail.com>
 Date: Mon, 16 Nov 2026 11:30:00 +0800
-Subject: [PATCH] nodes_listvalue: use CSS ellipsis for label text
+Subject: [PATCH] nodes_listvalue: keep symmetric horizontal padding on the display div
 
-Remove the custom ellipsis handling for label text and rely on CSS for
-text overflow.
+Upstream (#1379) now handles the label text overflow with native CSS
+flex + text-overflow: ellipsis, so the former ellipsis changes of this
+patch are dropped. Only the symmetric left/right padding (min 8px) of
+the custom dropdown display is kept.
 ---
- .../passwall2/cbi/nodes_listvalue_com.htm     | 68 ++++---------------
- 1 file changed, 12 insertions(+), 56 deletions(-)
-
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/cbi/nodes_listvalue_com.htm b/luci-app-passwall2/luasrc/view/passwall2/cbi/nodes_listvalue_com.htm
-index 0a31ca72..31e1b529 100644
+index b39fd65..ebcf174 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/cbi/nodes_listvalue_com.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/cbi/nodes_listvalue_com.htm
-@@ -84,11 +84,17 @@
- }
- .lv-dropdown-label {
- 	display: inline-block;
-+	flex: 1 1 auto;
-+	min-width: 0;
- 	overflow: hidden;
-+	text-overflow: ellipsis;
- 	white-space: nowrap;
- 	width: 100%;
- 	text-align: left;
- }
-+.lv-dropdown-display .lv-arrow-down {
-+	flex: none;
-+}
- .lv-dropdown-panel {
- 	position: fixed;
- 	top: 0;
-@@ -343,8 +349,10 @@
- 			const panelRadius = styleSelect.borderRadius;
+@@ -382,8 +382,10 @@
  			const optionColor = colors.backgroundColor;
  			const titleColor = lv_getColorSchema(optionColor) === "light" ? lv_darker(optionColor, 30) : lv_lighter(optionColor, 30)
+ 			const mainStyleCSS = mainRules.length ? [`#${CSS.escape(cbid + ".main")} {`, mainRules.join(" "), "}"] : [];
 -			// 自带箭头已占据布局空间，右内边距使用主题的左内边距
--			const selectStyleCSS = [`#${CSS.escape(cbid + ".display")} {`, lv_style2Css(styleSelect, styleNames), lv_style2Css(styleSelect, ["backgroundColor"]), `padding-right: ${styleSelect.paddingLeft} !important;`, "}"]
+-			const selectStyleCSS = [`#${CSS.escape(cbid + ".display")} {`, lv_style2Css(styleSelect, styleNames), widthRules.join(" "), lv_style2Css(styleSelect, ["backgroundColor"]), `padding-right: ${styleSelect.paddingLeft} !important;`, "}"]
 +			// 自带箭头已占据布局空间，左右内边距对称，不再保留原生 select 为箭头预留的空间
 +			// Some themes (e.g. Bootstrap) rely on the browser's built-in inner padding and set only ~4px, which looks cramped on a div, so keep a minimum.
 +			const padX = Math.max(parseFloat(styleSelect.paddingLeft) || 0, 8) + "px";
-+			const selectStyleCSS = [`#${CSS.escape(cbid + ".display")} {`, lv_style2Css(styleSelect, styleNames), lv_style2Css(styleSelect, ["backgroundColor"]), `padding-left: ${padX}; padding-right: ${padX} !important;`, "}"]
- 			const optionStyleCSS = [`#${CSS.escape(cbid + ".panel")}  {`, lv_style2Css(styleOption, styleNames), `background-color: ${optionColor};`, `color: ${colors.color};`, `border-radius: ${panelRadius};`, `color-scheme: ${styleSelect.colorScheme};`, `--lv-selected-background: ${colors.selectedBackground};`, `--lv-selected-color: ${colors.selectedColor};`, `--lv-hover-background: ${titleColor};`, "}"]
++			const selectStyleCSS = [`#${CSS.escape(cbid + ".display")} {`, lv_style2Css(styleSelect, styleNames), widthRules.join(" "), lv_style2Css(styleSelect, ["backgroundColor"]), `padding-left: ${padX}; padding-right: ${padX} !important;`, "}"]
+ 			const optionStyleCSS = [`#${CSS.escape(cbid + ".panel")}  {`, lv_style2Css(styleOption, optionStyleNames), `background-color: ${optionColor};`, `color: ${colors.color};`, `border-color: ${panelBorderColor};`, `border-radius: ${panelRadius};`, `color-scheme: ${styleSelect.colorScheme};`, `--lv-selected-background: ${colors.selectedBackground};`, `--lv-selected-color: ${colors.selectedColor};`, `--lv-hover-background: ${titleColor};`, `}`, `#${CSS.escape(cbid + ".panel")} .lv-dropdown-search { border-color: ${panelBorderColor}; }`]
  			const titleStyleCSS = [`#${CSS.escape(cbid + ".panel")} .lv-group-title  {`, `background-color: ${titleColor} !important;`, `color: ${colors.color};`, "}"]
- 			styleNode.textContent = [].concat(selectStyleCSS, optionStyleCSS, titleStyleCSS).join("\n")
-@@ -782,52 +790,9 @@
- 		}, { passive: false });
- 	}
- 
--	//截断display字符长度
--	window.lv_labelSpan_maxWidth = {};
-+	// 截断由 CSS (text-overflow: ellipsis) 完成，随字体加载/布局变化自动重算；这里仅保留接口
- 	function lv_ellipsisByWidth(cbid, text) {
--		const el = document.getElementById(cbid + ".label");
--		if (!el || !text) return text;
--		text = text.trim();
--		const maxWidth = el.clientWidth;
--		window.lv_labelSpan_maxWidth[cbid] = maxWidth;
--		if (maxWidth <= 0) return text;
--		const style = window.getComputedStyle(el);
--		const font = [
--			style.fontStyle,
--			style.fontVariant,
--			style.fontWeight,
--			style.fontSize || '16px',
--			style.fontFamily || 'sans-serif'
--		].join(" ").replace(/\s+/g, ' ');
--		const canvas = lv_ellipsisByWidth._canvas || (lv_ellipsisByWidth._canvas = document.createElement("canvas"));
--		const ctx = canvas.getContext("2d");
--		ctx.font = font;
--		if (ctx.measureText(text).width <= maxWidth) {
--			return text;
--		}
--		const ellipsis = "...";
--		const ellipsisWidth = ctx.measureText(ellipsis).width;
--		const minChars = 15;
--		const probe = text.slice(0, minChars);
--		const probeWidth = ctx.measureText(probe).width;
--		if (probeWidth + ellipsisWidth > maxWidth) {
--			return text;
--		}
--		let left = 0;
--		let right = text.length;
--		let result = ellipsis;
--		while (left <= right) {
--			const mid = (left + right) >> 1;
--			const substr = text.slice(0, mid);
--			const w = ctx.measureText(substr).width;
--			if (w + ellipsisWidth <= maxWidth) {
--				result = substr + ellipsis;
--				left = mid + 1;
--			} else {
--				right = mid - 1;
--			}
--		}
--		return result;
-+		return (text || "").trim();
- 	}
- 
- 	const lv_adaptiveControls = new Set();
-@@ -835,14 +800,6 @@
- 		lv_adaptiveControls.add(cbid);
- 		lv_adaptiveStyle(cbid);
- 	}
--	function lv_labelSpanResize(cbid) {
--		const el = document.getElementById(cbid + ".label");
--		if (!el) return;
--		const maxWidth = el.clientWidth;
--		if (window.lv_labelSpan_maxWidth[cbid] == maxWidth) return;
--		let text = el.title;
--		el.textContent = lv_ellipsisByWidth(cbid, text);
--	}
- 	let lv_adaptiveTicking = false;
- 	window.addEventListener("resize", () => {
- 		if (!lv_adaptiveTicking) {
-@@ -850,7 +807,6 @@
- 			requestAnimationFrame(() => {
- 				lv_adaptiveControls.forEach(cbid => {
- 					lv_adaptiveStyle(cbid);
--					lv_labelSpanResize(cbid);
- 				});
- 				lv_adaptiveTicking = false;
- 			});
+ 			styleNode.textContent = [].concat(mainStyleCSS, selectStyleCSS, optionStyleCSS, titleStyleCSS).join("\n")
