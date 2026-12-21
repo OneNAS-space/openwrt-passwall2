@@ -11,10 +11,10 @@ Subject: [PATCH] Status Details card, cards that wrap, readable wording
 ---
 diff --git a/luci-app-passwall2/htdocs/luci-static/resources/view/passwall2/more_menu.js b/luci-app-passwall2/htdocs/luci-static/resources/view/passwall2/more_menu.js
 new file mode 100644
-index 0000000..202d605
+index 0000000..d79e68a
 --- /dev/null
 +++ b/luci-app-passwall2/htdocs/luci-static/resources/view/passwall2/more_menu.js
-@@ -0,0 +1,220 @@
+@@ -0,0 +1,235 @@
 +/* global L, E, document */
 +/*
 + * PassWall 2 "+" 菜单：在菜单栏的 "+" 格上挂一个径向展开菜单。
@@ -179,6 +179,21 @@ index 0000000..202d605
 +		anchor.setAttribute('role', 'button');
 +		anchor.setAttribute('aria-expanded', 'false');
 +		anchor.setAttribute('aria-label', 'More');
++
++		/* Safari 在加载中途会把标签栏容器的高度多算一个滚动条(5px)，之后不再重算；
++		 * 发现容器比标签栏高时，切一下 overflow 逼它重新布局 */
++		function settle() {
++			var ul = li && li.parentNode, box = ul && ul.parentNode;
++			if (!ul || !box || box.offsetHeight <= ul.offsetHeight + 1) return;
++			ul.style.overflowX = 'hidden';
++			void ul.offsetHeight;
++			ul.style.overflowX = '';
++		}
++		settle();
++		requestAnimationFrame(settle);
++		window.addEventListener('load', settle);
++		if (document.fonts && document.fonts.ready) document.fonts.ready.then(settle);
++		setTimeout(settle, 500);
 +
 +		function toggle(open) {
 +			var layer = getLayer();
