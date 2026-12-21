@@ -163,6 +163,21 @@
 		anchor.setAttribute('aria-expanded', 'false');
 		anchor.setAttribute('aria-label', 'More');
 
+		/* Safari 在加载中途会把标签栏容器的高度多算一个滚动条(5px)，之后不再重算；
+		 * 发现容器比标签栏高时，切一下 overflow 逼它重新布局 */
+		function settle() {
+			var ul = li && li.parentNode, box = ul && ul.parentNode;
+			if (!ul || !box || box.offsetHeight <= ul.offsetHeight + 1) return;
+			ul.style.overflowX = 'hidden';
+			void ul.offsetHeight;
+			ul.style.overflowX = '';
+		}
+		settle();
+		requestAnimationFrame(settle);
+		window.addEventListener('load', settle);
+		if (document.fonts && document.fonts.ready) document.fonts.ready.then(settle);
+		setTimeout(settle, 500);
+
 		function toggle(open) {
 			var layer = getLayer();
 			anchor.setAttribute('aria-expanded', String(open));
