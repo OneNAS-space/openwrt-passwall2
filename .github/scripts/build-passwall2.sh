@@ -29,9 +29,18 @@ EOF
 
 echo "==> 2. Apply custom patches (newer golang/rust, refreshed patch-kernel.sh)"
 git clone -b master --single-branch https://github.com/openwrt/packages.git temp_resp
-rm -rf feeds/packages/lang/golang feeds/packages/lang/rust
+rm -rf feeds/packages/lang/golang
 cp -r temp_resp/lang/golang feeds/packages/lang/
-cp -r temp_resp/lang/rust feeds/packages/lang/
+# openwrt/packages master removed lang/rust on 2026-12-16 (3a9f8b5): the toolchain
+# now lives in the openwrt core. Only replace the release feed's copy if master
+# still ships one; otherwise keep the feed's own lang/rust, which other packages
+# (e.g. shadowsocks-rust) include via ../../lang/rust/rust-package.mk.
+if [ -d temp_resp/lang/rust ]; then
+  rm -rf feeds/packages/lang/rust
+  cp -r temp_resp/lang/rust feeds/packages/lang/
+else
+  echo "    lang/rust not in packages master, keeping feed's lang/rust"
+fi
 
 git clone -b main --single-branch https://github.com/openwrt/openwrt.git temp_openwrt
 cp -f temp_openwrt/scripts/patch-kernel.sh scripts/
