@@ -53,6 +53,8 @@ function index()
 	entry({"admin", "services", appname, "acl_config"}, cbi(appname .. "/client/acl_config")).leaf = true
 	entry({"admin", "services", appname, "status_details"}, template(appname .. "/global/status_details")).leaf = true
 	entry({"admin", "services", appname, "log"}, template(appname .. "/log/log"), _("Runtime Logs"), 999).leaf = true
+	entry({"admin", "services", appname, "more"}, call("noop"), _("+"), 1001).leaf = true
+	entry({"admin", "services", appname, "more_menu"}, call("more_menu")).leaf = true
 
 	--[[ Server ]]
 	entry({"admin", "services", appname, "server"}, cbi(appname .. "/server/index"), _("Server-Side"), 99).leaf = true
@@ -1241,4 +1243,20 @@ function gen_wireguard_key()
 	else
 		http_write_json_error()
 	end
+end
+
+-- "+" 菜单本身不对应页面：返回 204，浏览器停留在当前页
+function noop()
+	luci.http.status(204, "No Content")
+end
+
+function more_menu()
+	local items = {
+		{ id = "details", href = api.url("status_details"), label = i18n.translate("Status Details") }
+	}
+	if api.is_install("luci-app-bypass") then
+		items[#items + 1] = { id = "bypass", href = api.url("bypass"), label = "Bypass" }
+	end
+	luci.http.prepare_content("application/json")
+	luci.http.write_json({ code = 1, data = items })
 end
