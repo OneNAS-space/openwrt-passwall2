@@ -55,6 +55,7 @@ function index()
 	entry({"admin", "services", appname, "log"}, template(appname .. "/log/log"), _("Runtime Logs"), 999).leaf = true
 	entry({"admin", "services", appname, "more"}, call("noop"), _("+"), 1001).leaf = true
 	entry({"admin", "services", appname, "more_menu"}, call("more_menu")).leaf = true
+	entry({"admin", "services", appname, "more_js"}, call("more_js")).leaf = true
 
 	--[[ Server ]]
 	entry({"admin", "services", appname, "server"}, cbi(appname .. "/server/index"), _("Server-Side"), 99).leaf = true
@@ -1259,4 +1260,9 @@ function more_menu()
 	end
 	luci.http.prepare_content("application/json")
 	luci.http.write_json({ code = 1, data = items })
+end
+
+-- 给其他插件（如 bypass）引用脚本用：重定向到带当前版本号的地址
+function more_js()
+	luci.http.redirect(require("luci.config").main.resourcebase .. "/view/passwall2/more_menu.js?v=" .. api.get_version())
 end
