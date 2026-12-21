@@ -278,9 +278,9 @@ index d7e3ff6..1b2bb11 100644
  <!-- map header -->
 -<script src="<%=resource%>/view/<%=api.appname%>/cbi.js"></script>
 -<script src="<%=resource%>/view/<%=api.appname%>/func.js"></script>
-+<script src="<%=resource%>/view/<%=api.appname%>/cbi.js?v=26.12.1"></script>
-+<script src="<%=resource%>/view/<%=api.appname%>/func.js?v=26.12.1"></script>
-+<script src="<%=resource%>/view/<%=api.appname%>/more_menu.js?v=26.12.1-2"></script>
++<script src="<%=resource%>/view/<%=api.appname%>/cbi.js?v=<%=api.get_version()%>"></script>
++<script src="<%=resource%>/view/<%=api.appname%>/func.js?v=<%=api.get_version()%>"></script>
++<script src="<%=resource%>/view/<%=api.appname%>/more_menu.js?v=<%=api.get_version()%>-2"></script>
  
  <script type="text/javascript">
  	//<![CDATA[
@@ -490,7 +490,7 @@ index 7681bfc..b73a4a8 100644
  local jsonc = require "luci.jsonc"
  -%>
  <%+header%>
-+<script src="<%=resource%>/view/passwall2/more_menu.js?v=26.12.1-2"></script>
++<script src="<%=resource%>/view/passwall2/more_menu.js?v=<%=api.get_version()%>"></script>
  
  <style>
  	#psw2-balancer-box {
@@ -502,7 +502,7 @@ index 37572ee..9ce1c05 100644
  local api = require "luci.passwall2.api"
  -%>
  <%+header%>
-+<script src="<%=resource%>/view/passwall2/more_menu.js?v=26.12.1-2"></script>
++<script src="<%=resource%>/view/passwall2/more_menu.js?v=<%=api.get_version()%>"></script>
  <script type="text/javascript">
  	//<![CDATA[
  	var log_textarea = null;
@@ -514,7 +514,7 @@ index d41abb8..21ce586 100644
  <%
  local api = self.api
  -%>
-+<script src="<%=resource%>/view/passwall2/more_menu.js?v=26.12.1-2"></script>
++<script src="<%=resource%>/view/passwall2/more_menu.js?v=<%=api.get_version()%>"></script>
  
  <style>
  	.faq-title {
