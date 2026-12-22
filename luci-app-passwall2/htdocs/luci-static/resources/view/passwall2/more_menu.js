@@ -12,15 +12,10 @@
 	var STEP = 60;          /* 相邻子项夹角，整体以正下方(90°)居中 */
 
 	var css = [
-		'li.pw-more-tab > a { font-weight:600 }',
-		/* 只旋转内部的小方块，链接本身的盒子保持不变 */
-		'li.pw-more-tab .pw-more-icon { display:inline-block; width:1em; height:1em; line-height:1em;',
-		'  text-align:center; transition: transform .4s cubic-bezier(.3,1.45,.5,1) }',
+		/* “+”标签保持主题原有样式，只旋转里面的字符 */
+		'li.pw-more-tab .pw-more-icon { display:inline-block;',
+		'  transition: transform .4s cubic-bezier(.3,1.45,.5,1) }',
 		'li.pw-more-tab > a.pw-open .pw-more-icon { transform: rotate(45deg) }',
-		/* 提权：Argon 的 .tabs li a 和 bootstrap 的 .cbi-tabmenu li a 都会把 + 撑宽 */
-		'li.pw-more-tab > a[href*="/passwall2/more"] { padding:0 !important;',
-		'  width:1.55rem !important; height:1.1rem !important;',
-		'  box-sizing:border-box !important; display:inline-flex !important }',
 
 		/* 浮层根：fixed，挂在 body 下，脱离所有祖先层叠上下文 */
 		'#pw-more-layer { position: fixed; inset: 0; margin: 0; padding: 0;',
@@ -151,14 +146,6 @@
 		glyph.textContent = '+';
 		anchor.textContent = '';
 		anchor.appendChild(glyph);
-		/* 内联样式 + important：最高优先级，任何主题的 tabs 规则都盖不住 */
-		anchor.style.setProperty('width', '1.55rem', 'important');
-		anchor.style.setProperty('height', '1.1rem', 'important');
-		anchor.style.setProperty('padding', '0', 'important');
-		anchor.style.setProperty('display', 'inline-flex', 'important');
-		anchor.style.setProperty('align-items', 'center', 'important');
-		anchor.style.setProperty('justify-content', 'center', 'important');
-		anchor.style.setProperty('line-height', '1', 'important');
 		anchor.setAttribute('role', 'button');
 		anchor.setAttribute('aria-expanded', 'false');
 		anchor.setAttribute('aria-label', 'More');
