@@ -7,10 +7,10 @@ Renaming a subscription and the node count now follow sub_src as well, and
 deleting a subscribed node still clears the MD5 of its subscription.
 ---
 diff --git a/luci-app-passwall2/luasrc/controller/passwall2.lua b/luci-app-passwall2/luasrc/controller/passwall2.lua
-index bffd8cd..14396bc 100644
+index 013d110d..52b26b5a 100644
 --- a/luci-app-passwall2/luasrc/controller/passwall2.lua
 +++ b/luci-app-passwall2/luasrc/controller/passwall2.lua
-@@ -654,8 +654,12 @@ function delete_select_nodes()
+@@ -655,8 +655,12 @@ function delete_select_nodes()
  		local id = t[".name"]
  		if selected[id] then
  			nodes_to_delete[#nodes_to_delete + 1] = id
@@ -26,7 +26,7 @@ index bffd8cd..14396bc 100644
  			return
  		end
 diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua
-index 662b06e..59cd5bd 100644
+index 662b06e8..59cd5bdc 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua
 @@ -166,8 +166,10 @@ o.write = function(self, section, value)
@@ -53,7 +53,7 @@ index 662b06e..59cd5bd 100644
  		end
  	end)
 diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
-index 2d5f594..7b9351c 100644
+index 2d5f594b..7b9351c9 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
 @@ -89,8 +89,10 @@ o.write = function(self, section, value)

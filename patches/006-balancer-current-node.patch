@@ -26,7 +26,7 @@ none has a result the page shows a loading skeleton, and one sentence
 when the balancers cannot be queried.
 ---
 diff --git a/luci-app-passwall2/luasrc/controller/passwall2.lua b/luci-app-passwall2/luasrc/controller/passwall2.lua
-index 83c587d3..dfbf7778 100644
+index 0d556ffe..6291bfe3 100644
 --- a/luci-app-passwall2/luasrc/controller/passwall2.lua
 +++ b/luci-app-passwall2/luasrc/controller/passwall2.lua
 @@ -51,6 +51,7 @@ function index()
@@ -45,7 +45,7 @@ index 83c587d3..dfbf7778 100644
  	entry({"admin", "services", appname, "connect_status"}, call("connect_status")).leaf = true
  	entry({"admin", "services", appname, "ping_node"}, call("ping_node")).leaf = true
  	entry({"admin", "services", appname, "urltest_node"}, call("urltest_node")).leaf = true
-@@ -306,6 +308,133 @@ function socks_status()
+@@ -307,6 +309,133 @@ function socks_status()
  	http_write_json(e)
  end
  

@@ -11,7 +11,7 @@ Subject: [PATCH] Status Details card, cards that wrap, readable wording
 ---
 diff --git a/luci-app-passwall2/htdocs/luci-static/resources/view/passwall2/more_menu.js b/luci-app-passwall2/htdocs/luci-static/resources/view/passwall2/more_menu.js
 new file mode 100644
-index 0000000..a822a0f
+index 00000000..a822a0f0
 --- /dev/null
 +++ b/luci-app-passwall2/htdocs/luci-static/resources/view/passwall2/more_menu.js
 @@ -0,0 +1,222 @@
@@ -238,7 +238,7 @@ index 0000000..a822a0f
 +		boot();
 +})();
 diff --git a/luci-app-passwall2/luasrc/controller/passwall2.lua b/luci-app-passwall2/luasrc/controller/passwall2.lua
-index 14396bc..18e0a18 100644
+index 52b26b5a..c670048f 100644
 --- a/luci-app-passwall2/luasrc/controller/passwall2.lua
 +++ b/luci-app-passwall2/luasrc/controller/passwall2.lua
 @@ -53,6 +53,9 @@ function index()
@@ -251,7 +251,7 @@ index 14396bc..18e0a18 100644
  
  	--[[ Server ]]
  	entry({"admin", "services", appname, "server"}, cbi(appname .. "/server/index"), _("Server-Side"), 99).leaf = true
-@@ -1242,3 +1245,24 @@ function gen_wireguard_key()
+@@ -1247,3 +1250,24 @@ function gen_wireguard_key()
  		http_write_json_error()
  	end
  end
@@ -277,7 +277,7 @@ index 14396bc..18e0a18 100644
 +	luci.http.redirect(require("luci.config").main.resourcebase .. "/view/passwall2/more_menu.js?v=" .. api.get_version())
 +end
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/cbi/header.htm b/luci-app-passwall2/luasrc/view/passwall2/cbi/header.htm
-index d7e3ff6..74aa4a0 100644
+index d7e3ff60..74aa4a02 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/cbi/header.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/cbi/header.htm
 @@ -3,8 +3,9 @@ local map = self.map
@@ -293,7 +293,7 @@ index d7e3ff6..74aa4a0 100644
  <script type="text/javascript">
  	//<![CDATA[
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/global/status.htm b/luci-app-passwall2/luasrc/view/passwall2/global/status.htm
-index 5a26867..ca22cf9 100644
+index 5a26867f..ca22cf95 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/global/status.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/global/status.htm
 @@ -59,6 +59,49 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
@@ -491,7 +491,7 @@ index 5a26867..ca22cf9 100644
  						div.setAttribute('onclick','check_connect("' + type + '","' + url + '")');
  					}
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm b/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm
-index 7681bfc..bb44627 100644
+index 7681bfcd..bb446278 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm
 @@ -3,6 +3,7 @@ local api = require "luci.passwall2.api"
@@ -503,7 +503,7 @@ index 7681bfc..bb44627 100644
  <style>
  	#psw2-balancer-box {
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/log/log.htm b/luci-app-passwall2/luasrc/view/passwall2/log/log.htm
-index 37572ee..3708dee 100644
+index 37572ee4..3708deed 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/log/log.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/log/log.htm
 @@ -2,6 +2,7 @@
@@ -515,7 +515,7 @@ index 37572ee..3708dee 100644
  	//<![CDATA[
  	var log_textarea = null;
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/rule/geoview.htm b/luci-app-passwall2/luasrc/view/passwall2/rule/geoview.htm
-index d41abb8..fac1d7c 100644
+index d41abb8d..fac1d7c8 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/rule/geoview.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/rule/geoview.htm
 @@ -1,6 +1,7 @@
