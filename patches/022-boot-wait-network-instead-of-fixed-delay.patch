@@ -13,7 +13,7 @@ ifup events that come together end in one restart, and an ifup that arrives
 while a restart is running makes it run once more instead of being dropped.
 ---
 diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua
-index 1b3b878..9466b99 100644
+index 1b3b8786..9466b998 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/other.lua
 @@ -21,8 +21,12 @@ o.default = 1
@@ -32,7 +32,7 @@ index 1b3b878..9466b99 100644
  
  for index, value in ipairs({"stop", "start", "restart"}) do
 diff --git a/luci-app-passwall2/root/etc/hotplug.d/iface/98-passwall2 b/luci-app-passwall2/root/etc/hotplug.d/iface/98-passwall2
-index b07aa2e..1813fa3 100644
+index b07aa2ec..1813fa3f 100644
 --- a/luci-app-passwall2/root/etc/hotplug.d/iface/98-passwall2
 +++ b/luci-app-passwall2/root/etc/hotplug.d/iface/98-passwall2
 @@ -4,13 +4,11 @@
@@ -94,7 +94,7 @@ index b07aa2e..1813fa3 100644
  
  exit 0
 diff --git a/luci-app-passwall2/root/etc/hotplug.d/ntp/30-passwall2-resync b/luci-app-passwall2/root/etc/hotplug.d/ntp/30-passwall2-resync
-index 8d7c642..03e840b 100644
+index 8d7c6424..03e840b2 100644
 --- a/luci-app-passwall2/root/etc/hotplug.d/ntp/30-passwall2-resync
 +++ b/luci-app-passwall2/root/etc/hotplug.d/ntp/30-passwall2-resync
 @@ -13,10 +13,11 @@ offset=${offset%.*}
@@ -115,7 +115,7 @@ index 8d7c642..03e840b 100644
 +/etc/init.d/${CONFIG} restart >/dev/null 2>&1 &
 +logger -p notice -t network -s "${CONFIG}: restart after NTP time step (${offset}s)"
 diff --git a/luci-app-passwall2/root/etc/init.d/passwall2 b/luci-app-passwall2/root/etc/init.d/passwall2
-index e932242..96feb0c 100755
+index 8aafabb9..f3048536 100755
 --- a/luci-app-passwall2/root/etc/init.d/passwall2
 +++ b/luci-app-passwall2/root/etc/init.d/passwall2
 @@ -26,13 +26,32 @@ unset_lock() {
@@ -156,7 +156,7 @@ index e932242..96feb0c 100755
  
  boot() {
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/app.sh b/luci-app-passwall2/root/usr/share/passwall2/app.sh
-index 7a2ed18..9f424c3 100755
+index 7a2ed189..9f424c3e 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/app.sh
 +++ b/luci-app-passwall2/root/usr/share/passwall2/app.sh
 @@ -1091,6 +1091,8 @@ get_config() {
@@ -169,10 +169,10 @@ index 7a2ed18..9f424c3 100755
  	# nslookup uses UDP; TCP direct DNS remains configured for the proxy cores.
  	if [ "$DIRECT_DNS_PROTO" = "udp" ]; then
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/utils.sh b/luci-app-passwall2/root/usr/share/passwall2/utils.sh
-index f80b02d..60abd9f 100755
+index 86ea0cc1..6c40f0a7 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/utils.sh
 +++ b/luci-app-passwall2/root/usr/share/passwall2/utils.sh
-@@ -420,6 +420,65 @@ kill_all() {
+@@ -422,6 +422,65 @@ kill_all() {
  	kill -9 $(pidof "$@") >/dev/null 2>&1
  }
  
