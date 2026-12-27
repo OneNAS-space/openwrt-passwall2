@@ -46,7 +46,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 		height: auto;
 		/* float:right; */
 	}
-	.block h4 {
+	#_passwall2_status_fieldset .status-text {
 		font-size: .8125rem;
 		font-weight: 600;
 		margin: 1rem 0rem 1rem 1rem;
@@ -91,7 +91,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 		height: auto;
 	}
 	/* the second line of a card (RUNNING, 123 ms, ...) a little smaller than the title above it */
-	.block h4 span {
+	#_passwall2_status_fieldset .status-text span {
 		font-size: 0.8rem;
 	}
 	/* nothing but the Core card while the core is not running, and then it takes the whole row */
@@ -112,13 +112,36 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 		.pure-u-1-2 {
 			width: 100%;
 		}
-		.block h4 {
-			margin: 1rem 0rem 1rem 0.5rem;
+		#_passwall2_status_fieldset .status > .pure-u-1-4 {
+			display: flex;
+		}
+		#_passwall2_status_fieldset .block {
+			flex: 1;
+			min-width: 0;
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr);
+			align-items: center;
+			column-gap: clamp(.5rem, 33.3333% - 48px, 1.25rem);
+			padding: 1rem .25rem 1rem .5rem;
+		}
+		#_passwall2_status_fieldset .block > div {
+			width: auto;
+			min-width: 0;
+		}
+		#_passwall2_status_fieldset .img-con {
+			margin: 0;
+		}
+		#_passwall2_status_fieldset .status-text {
+			margin: 0;
+			overflow-wrap: anywhere;
 		}
 	}
 
 	@media screen and (max-width: 480px) {
-		.block img, .block svg {
+		#_passwall2_status_fieldset .block {
+			column-gap: clamp(.5rem, 33.3333% - 36px, 1.25rem);
+		}
+		#_passwall2_status_fieldset .block img, #_passwall2_status_fieldset .block svg {
 			width: 36px;
 		}
 	}
@@ -135,7 +158,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 					</div>
 				</div>
 				<div class="pure-u-2-3">
-					<h4 id="status_node">Core<br /><span class="red"><%:NOT RUNNING%></span></h4>
+					<div class="status-text" id="status_node">Core<br /><span class="red"><%:NOT RUNNING%></span></div>
 				</div>
 			</div>
 		</div>
@@ -147,7 +170,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 					</div>
 				</div>
 				<div class="pure-u-2-3">
-					<h4 id="status_baidu">Baidu<br /><span id="_baidu_status" class="red"><%:Click to test%></span></h4>
+					<div class="status-text" id="status_baidu">Baidu<br /><span id="_baidu_status" class="red"><%:Click to test%></span></div>
 				</div>
 			</div>
 		</div>
@@ -159,7 +182,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 					</div>
 				</div>
 				<div class="pure-u-2-3">
-					<h4 id="status_google">Google<br /><span id="_google_status" class="red"><%:Click to test%></span></h4>
+					<div class="status-text" id="status_google">Google<br /><span id="_google_status" class="red"><%:Click to test%></span></div>
 				</div>
 			</div>
 		</div>
@@ -171,7 +194,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 						</div>
 				</div>
 				<div class="pure-u-2-3">
-					<h4 id="status_github">GitHub<br /><span id="_github_status" class="red"><%:Click to test%></span></h4>
+					<div class="status-text" id="status_github">GitHub<br /><span id="_github_status" class="red"><%:Click to test%></span></div>
 				</div>
 			</div>
 		</div>
@@ -183,7 +206,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
 					</div>
 				</div>
 				<div class="pure-u-2-3">
-					<h4 id="status_details"><%:Status Details%><br /><span id="_details_status" class="yellow"><%:Probing...%></span></h4>
+					<div class="status-text" id="status_details"><%:Status Details%><br /><span id="_details_status" class="yellow"><%:Probing...%></span></div>
 				</div>
 			</div>
 		</div>
