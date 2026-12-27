@@ -6,14 +6,15 @@ written twice. The name of the subscription is kept in sub_src.
 
 Everything in subscribe.lua that used the group of a node to find the nodes of
 a subscription now uses the subscription (sub_src, otherwise group): the
-deletion of the old nodes, the five matching tiers that keep references to
-nodes (shunt rules, load balancing, ...) after an update, and "delete the
-subscribed nodes". The region settings are part of the subscription MD5, so a
-changed setting is applied by the next update. Balancing nodes are synced after
-the nodes are created, and the config is backed up right before the commit.
+deletion of the old nodes, the match_priority() rules that keep references to
+nodes (shunt rules, load balancing, ...) after an update, the custom-node
+fallbacks, and "delete the subscribed nodes". The region settings are part of
+the subscription MD5, so a changed setting is applied by the next update.
+Balancing nodes are synced after the nodes are created, and the config is
+backed up right before the commit.
 ---
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
-index 08559e9f..ea5713ba 100755
+index 380f2c3..8df975d 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
 +++ b/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
 @@ -35,6 +35,9 @@ local function flush_log_buffer()
@@ -53,52 +54,34 @@ index 08559e9f..ea5713ba 100755
  				uci_del(node['.name'])
  			end
  		end
-@@ -1905,7 +1908,7 @@ local function select_node(nodes, config, parentConfig)
- 			for index, node in pairs(nodes) do
- 				if config.currentNode.type and config.currentNode.remarks and config.currentNode.address and config.currentNode.port then
- 					if node.type and node.remarks and node.address and node.port then
--						if node.type == config.currentNode.type and node.remarks == config.currentNode.remarks and (node.address .. ':' .. node.port == config.currentNode.address .. ':' .. config.currentNode.port) and node.group == config.currentNode.group then
-+						if node.type == config.currentNode.type and node.remarks == config.currentNode.remarks and (node.address .. ':' .. node.port == config.currentNode.address .. ':' .. config.currentNode.port) and sub_of(node) == sub_of(config.currentNode) then
- 							if config.log == nil or config.log == true then
- 								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("First Matching node:") .. " " .. node.remarks)
- 							end
-@@ -1921,7 +1924,7 @@ local function select_node(nodes, config, parentConfig)
- 			for index, node in pairs(nodes) do
- 				if config.currentNode.type and config.currentNode.address and config.currentNode.port then
- 					if node.type and node.address and node.port then
--						if node.type == config.currentNode.type and (node.address .. ':' .. node.port == config.currentNode.address .. ':' .. config.currentNode.port) and node.group == config.currentNode.group then
-+						if node.type == config.currentNode.type and (node.address .. ':' .. node.port == config.currentNode.address .. ':' .. config.currentNode.port) and sub_of(node) == sub_of(config.currentNode) then
- 							if config.log == nil or config.log == true then
- 								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Second Matching node:") .. " " .. node.remarks)
- 							end
-@@ -1937,7 +1940,7 @@ local function select_node(nodes, config, parentConfig)
- 			for index, node in pairs(nodes) do
- 				if config.currentNode.address and config.currentNode.port then
- 					if node.address and node.port then
--						if node.address .. ':' .. node.port == config.currentNode.address .. ':' .. config.currentNode.port and node.group == config.currentNode.group then
-+						if node.address .. ':' .. node.port == config.currentNode.address .. ':' .. config.currentNode.port and sub_of(node) == sub_of(config.currentNode) then
- 							if config.log == nil or config.log == true then
- 								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Third Matching node:") .. " " .. node.remarks)
- 							end
-@@ -1953,7 +1956,7 @@ local function select_node(nodes, config, parentConfig)
- 			for index, node in pairs(nodes) do
- 				if config.currentNode.address then
- 					if node.address then
--						if node.address == config.currentNode.address and node.group == config.currentNode.group then
-+						if node.address == config.currentNode.address and sub_of(node) == sub_of(config.currentNode) then
- 							if config.log == nil or config.log == true then
- 								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Fourth Matching node:") .. " " .. node.remarks)
- 							end
-@@ -1969,7 +1972,7 @@ local function select_node(nodes, config, parentConfig)
- 			for index, node in pairs(nodes) do
- 				if config.currentNode.remarks then
- 					if node.remarks then
--						if node.remarks == config.currentNode.remarks and node.group == config.currentNode.group then
-+						if node.remarks == config.currentNode.remarks and sub_of(node) == sub_of(config.currentNode) then
- 							if config.log == nil or config.log == true then
- 								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Fifth Matching node:") .. " " .. node.remarks)
- 							end
-@@ -2050,7 +2053,8 @@ local function update_node(manual)
+@@ -1855,7 +1858,7 @@ local function truncate_nodes(group)
+ end
+ 
+ local function match_priority(old, node)
+-	if old.group ~= node.group then return end
++	if sub_of(old) ~= sub_of(node) then return end
+ 	local same_remarks = old.remarks and old.remarks == node.remarks
+ 	if old.address and old.address == node.address then
+ 		if old.port and node.port and tostring(old.port) == tostring(node.port) then
+@@ -1944,7 +1947,7 @@ local function select_node(nodes, config, parentConfig)
+ 		if not server and config.currentNode.protocol == "_custom" then
+ 			for _, node in ipairs(nodes) do
+ 				if node.type == config.currentNode.type and node.protocol == "_custom" and
+-					node.group == config.currentNode.group and node.remarks == config.currentNode.remarks then
++					sub_of(node) == sub_of(config.currentNode) and node.remarks == config.currentNode.remarks then
+ 					server = node[".name"]
+ 					break
+ 				end
+@@ -1975,7 +1978,7 @@ local function select_node(nodes, config, parentConfig)
+ 		end
+ 		if not server and config.currentNode.protocol == "_custom" then
+ 			for _, node in ipairs(nodes) do
+-				if node.type == config.currentNode.type and node.protocol == "_custom" and node.group == config.currentNode.group then
++				if node.type == config.currentNode.type and node.protocol == "_custom" and sub_of(node) == sub_of(config.currentNode) then
+ 					server = node[".name"]
+ 					break
+ 				end
+@@ -2043,7 +2046,8 @@ local function update_node(manual)
  	if manual == 0 and next(group) then
  		uci_foreach("nodes", function(node)
  			-- Do not delete nodes if no new nodes are found or nodes were manually imported...
@@ -108,7 +91,7 @@ index 08559e9f..ea5713ba 100755
  				uci_del(node['.name'])
  			end
  		end)
-@@ -2131,6 +2135,8 @@ local function update_node(manual)
+@@ -2124,6 +2128,8 @@ local function update_node(manual)
  				if type(value) == "number" then value = value .. "" end
  				values[key] = #value > 0 and value or nil
  			end
@@ -117,7 +100,7 @@ index 08559e9f..ea5713ba 100755
  			-- Create each node with one values table; both ubus and native UCI support this interface.
  			uci:section(c_config, "nodes", api.gen_random_char(), values)
  		end
-@@ -2403,6 +2409,11 @@ local execute = function()
+@@ -2396,6 +2402,11 @@ local execute = function()
  						local doh = protocol == "https" and value.domain_resolver_dns_https or ""
  						md5_content = md5_content .. jsonStringify({protocol, dns or "", doh or ""})
  					end
@@ -129,7 +112,7 @@ index 08559e9f..ea5713ba 100755
  					local new_md5 = #parsed_nodes > 0 and api.md5_string(md5_content) or ""
  					-- Skip rewriting nodes only when both nodes and effective DNS are unchanged.
  					if not manual_sub and new_md5 ~= "" and old_md5 == new_md5 then
-@@ -2436,12 +2447,14 @@ local execute = function()
+@@ -2429,12 +2440,14 @@ local execute = function()
  			end
  		end
  		local nodes_changed = update_node(0)
