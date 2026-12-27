@@ -11,10 +11,10 @@ Subject: [PATCH] Status Details card, cards that wrap, readable wording
 ---
 diff --git a/luci-app-passwall2/htdocs/luci-static/resources/view/passwall2/more_menu.js b/luci-app-passwall2/htdocs/luci-static/resources/view/passwall2/more_menu.js
 new file mode 100644
-index 00000000..a822a0f0
+index 0000000..d79e68a
 --- /dev/null
 +++ b/luci-app-passwall2/htdocs/luci-static/resources/view/passwall2/more_menu.js
-@@ -0,0 +1,222 @@
+@@ -0,0 +1,235 @@
 +/* global L, E, document */
 +/*
 + * PassWall 2 "+" 菜单：在菜单栏的 "+" 格上挂一个径向展开菜单。
@@ -29,10 +29,15 @@ index 00000000..a822a0f0
 +	var STEP = 60;          /* 相邻子项夹角，整体以正下方(90°)居中 */
 +
 +	var css = [
-+		/* “+”标签保持主题原有样式，只旋转里面的字符 */
-+		'li.pw-more-tab .pw-more-icon { display:inline-block;',
-+		'  transition: transform .4s cubic-bezier(.3,1.45,.5,1) }',
++		'li.pw-more-tab > a { font-weight:600 }',
++		/* 只旋转内部的小方块，链接本身的盒子保持不变 */
++		'li.pw-more-tab .pw-more-icon { display:inline-block; width:1em; height:1em; line-height:1em;',
++		'  text-align:center; transition: transform .4s cubic-bezier(.3,1.45,.5,1) }',
 +		'li.pw-more-tab > a.pw-open .pw-more-icon { transform: rotate(45deg) }',
++		/* 提权：Argon 的 .tabs li a 和 bootstrap 的 .cbi-tabmenu li a 都会把 + 撑宽 */
++		'li.pw-more-tab > a[href*="/passwall2/more"] { padding:0 !important;',
++		'  width:1.55rem !important; height:1.1rem !important;',
++		'  box-sizing:border-box !important; display:inline-flex !important }',
 +
 +		/* 浮层根：fixed，挂在 body 下，脱离所有祖先层叠上下文 */
 +		'#pw-more-layer { position: fixed; inset: 0; margin: 0; padding: 0;',
@@ -163,6 +168,14 @@ index 00000000..a822a0f0
 +		glyph.textContent = '+';
 +		anchor.textContent = '';
 +		anchor.appendChild(glyph);
++		/* 内联样式 + important：最高优先级，任何主题的 tabs 规则都盖不住 */
++		anchor.style.setProperty('width', '1.55rem', 'important');
++		anchor.style.setProperty('height', '1.1rem', 'important');
++		anchor.style.setProperty('padding', '0', 'important');
++		anchor.style.setProperty('display', 'inline-flex', 'important');
++		anchor.style.setProperty('align-items', 'center', 'important');
++		anchor.style.setProperty('justify-content', 'center', 'important');
++		anchor.style.setProperty('line-height', '1', 'important');
 +		anchor.setAttribute('role', 'button');
 +		anchor.setAttribute('aria-expanded', 'false');
 +		anchor.setAttribute('aria-label', 'More');
@@ -238,7 +251,7 @@ index 00000000..a822a0f0
 +		boot();
 +})();
 diff --git a/luci-app-passwall2/luasrc/controller/passwall2.lua b/luci-app-passwall2/luasrc/controller/passwall2.lua
-index 52b26b5a..c670048f 100644
+index 52b26b5..c670048 100644
 --- a/luci-app-passwall2/luasrc/controller/passwall2.lua
 +++ b/luci-app-passwall2/luasrc/controller/passwall2.lua
 @@ -53,6 +53,9 @@ function index()
@@ -277,7 +290,7 @@ index 52b26b5a..c670048f 100644
 +	luci.http.redirect(require("luci.config").main.resourcebase .. "/view/passwall2/more_menu.js?v=" .. api.get_version())
 +end
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/cbi/header.htm b/luci-app-passwall2/luasrc/view/passwall2/cbi/header.htm
-index d7e3ff60..74aa4a02 100644
+index d7e3ff6..74aa4a0 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/cbi/header.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/cbi/header.htm
 @@ -3,8 +3,9 @@ local map = self.map
@@ -293,7 +306,7 @@ index d7e3ff60..74aa4a02 100644
  <script type="text/javascript">
  	//<![CDATA[
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/global/status.htm b/luci-app-passwall2/luasrc/view/passwall2/global/status.htm
-index 5a26867f..ca22cf95 100644
+index 0235e1b..829b86b 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/global/status.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/global/status.htm
 @@ -59,6 +59,49 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
@@ -332,7 +345,7 @@ index 5a26867f..ca22cf95 100644
 +		height: auto;
 +	}
 +	/* the second line of a card (RUNNING, 123 ms, ...) a little smaller than the title above it */
-+	.block h4 span {
++	#_passwall2_status_fieldset .status-text span {
 +		font-size: 0.8rem;
 +	}
 +	/* nothing but the Core card while the core is not running, and then it takes the whole row */
@@ -346,16 +359,16 @@ index 5a26867f..ca22cf95 100644
  	@media screen and (max-width: 720px) {
  		.block {
  			margin: 0.2rem;
-@@ -75,7 +118,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
- 	}
- 
- 	@media screen and (max-width: 480px) {
--		.block img {
-+		.block img, .block svg {
+@@ -98,7 +141,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
+ 		#_passwall2_status_fieldset .block {
+ 			column-gap: clamp(.5rem, 33.3333% - 36px, 1.25rem);
+ 		}
+-		#_passwall2_status_fieldset .block img {
++		#_passwall2_status_fieldset .block img, #_passwall2_status_fieldset .block svg {
  			width: 36px;
  		}
  	}
-@@ -83,7 +126,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
+@@ -106,7 +149,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
  </style>
  
  <fieldset id="_passwall2_status_fieldset" class="cbi-section">
@@ -364,30 +377,30 @@ index 5a26867f..ca22cf95 100644
  		<div class="pure-u-1-4" id="status_core_card">
  			<div class="block pure-g">
  				<div class="pure-u-1-3">
-@@ -104,7 +147,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
+@@ -127,7 +170,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
  					</div>
  				</div>
  				<div class="pure-u-2-3">
--					<h4 id="status_baidu"><%:Baidu Connection%><br /><span id="_baidu_status" class="red"><%:Touch Check%></span></h4>
-+					<h4 id="status_baidu">Baidu<br /><span id="_baidu_status" class="red"><%:Click to test%></span></h4>
+-					<div class="status-text" id="status_baidu"><%:Baidu Connection%><br /><span id="_baidu_status" class="red"><%:Touch Check%></span></div>
++					<div class="status-text" id="status_baidu">Baidu<br /><span id="_baidu_status" class="red"><%:Click to test%></span></div>
  				</div>
  			</div>
  		</div>
-@@ -116,7 +159,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
+@@ -139,7 +182,7 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
  					</div>
  				</div>
  				<div class="pure-u-2-3">
--					<h4 id="status_google"><%:Google Connection%><br /><span id="_google_status" class="red"><%:Touch Check%></span></h4>
-+					<h4 id="status_google">Google<br /><span id="_google_status" class="red"><%:Click to test%></span></h4>
+-					<div class="status-text" id="status_google"><%:Google Connection%><br /><span id="_google_status" class="red"><%:Touch Check%></span></div>
++					<div class="status-text" id="status_google">Google<br /><span id="_google_status" class="red"><%:Click to test%></span></div>
  				</div>
  			</div>
  		</div>
-@@ -128,7 +171,19 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
+@@ -151,7 +194,19 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
  						</div>
  				</div>
  				<div class="pure-u-2-3">
--					<h4 id="status_github"><%:GitHub Connection%><br /><span id="_github_status" class="red"><%:Touch Check%></span></h4>
-+					<h4 id="status_github">GitHub<br /><span id="_github_status" class="red"><%:Click to test%></span></h4>
+-					<div class="status-text" id="status_github"><%:GitHub Connection%><br /><span id="_github_status" class="red"><%:Touch Check%></span></div>
++					<div class="status-text" id="status_github">GitHub<br /><span id="_github_status" class="red"><%:Click to test%></span></div>
 +				</div>
 +			</div>
 +		</div>
@@ -399,11 +412,11 @@ index 5a26867f..ca22cf95 100644
 +					</div>
 +				</div>
 +				<div class="pure-u-2-3">
-+					<h4 id="status_details"><%:Status Details%><br /><span id="_details_status" class="yellow"><%:Probing...%></span></h4>
++					<div class="status-text" id="status_details"><%:Status Details%><br /><span id="_details_status" class="yellow"><%:Probing...%></span></div>
  				</div>
  			</div>
  		</div>
-@@ -173,15 +228,71 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
+@@ -196,15 +251,71 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
  							status_node.appendChild(st);
  						}
  					}
@@ -476,7 +489,7 @@ index 5a26867f..ca22cf95 100644
  				var sendDate = (new Date()).getTime();
  				XHR.get('<%=api.url("connect_status")%>', {
  						type: type,
-@@ -200,11 +311,11 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
+@@ -223,11 +334,11 @@ https://github.com/pure-css/pure/blob/master/LICENSE.md
  							s.innerHTML = use_time + " ms";
  						} else if (rv.status) {
  							s.className="green";
@@ -491,7 +504,7 @@ index 5a26867f..ca22cf95 100644
  						div.setAttribute('onclick','check_connect("' + type + '","' + url + '")');
  					}
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm b/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm
-index 7681bfcd..bb446278 100644
+index 7681bfc..bb44627 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm
 @@ -3,6 +3,7 @@ local api = require "luci.passwall2.api"
@@ -503,7 +516,7 @@ index 7681bfcd..bb446278 100644
  <style>
  	#psw2-balancer-box {
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/log/log.htm b/luci-app-passwall2/luasrc/view/passwall2/log/log.htm
-index 37572ee4..3708deed 100644
+index 37572ee..3708dee 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/log/log.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/log/log.htm
 @@ -2,6 +2,7 @@
@@ -515,7 +528,7 @@ index 37572ee4..3708deed 100644
  	//<![CDATA[
  	var log_textarea = null;
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/rule/geoview.htm b/luci-app-passwall2/luasrc/view/passwall2/rule/geoview.htm
-index d41abb8d..fac1d7c8 100644
+index d41abb8..fac1d7c 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/rule/geoview.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/rule/geoview.htm
 @@ -1,6 +1,7 @@
