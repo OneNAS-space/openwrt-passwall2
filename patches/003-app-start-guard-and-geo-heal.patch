@@ -44,10 +44,10 @@ in use does not restart a service that is running.
  2 files changed, 41 insertions(+), 3 deletions(-)
 
 diff --git a/luci-app-passwall2/luasrc/passwall2/api.lua b/luci-app-passwall2/luasrc/passwall2/api.lua
-index bb3d96a7..fc047322 100644
+index b3bb9af5..ce1746fd 100644
 --- a/luci-app-passwall2/luasrc/passwall2/api.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/api.lua
-@@ -1593,6 +1593,10 @@ function to_move(app_name,file)
+@@ -1624,6 +1624,10 @@ function to_move(app_name,file)
  	end
  
  	local flag = sys.call('busybox pgrep -af "passwall2/.*'.. app_name ..'" >/dev/null')
@@ -58,7 +58,7 @@ index bb3d96a7..fc047322 100644
  	if flag == 0 then
  		sys.call("/etc/init.d/passwall2 stop")
  	end
-@@ -1600,7 +1604,8 @@ function to_move(app_name,file)
+@@ -1631,7 +1635,8 @@ function to_move(app_name,file)
  	result = exec("/bin/mv", { "-f", bin_path, app_path }, nil, command_timeout) == 0
  
  	sys.call(cmd_rm_tmp)
@@ -68,7 +68,7 @@ index bb3d96a7..fc047322 100644
  		sys.call("/etc/init.d/passwall2 restart >/dev/null 2>&1 &")
  	end
  
-@@ -1611,7 +1616,7 @@ function to_move(app_name,file)
+@@ -1642,7 +1647,7 @@ function to_move(app_name,file)
  		}
  	end
  
@@ -78,10 +78,10 @@ index bb3d96a7..fc047322 100644
  
  function get_version()
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/app.sh b/luci-app-passwall2/root/usr/share/passwall2/app.sh
-index 8bb931b6..7a2ed189 100755
+index 745de138..31f0afd4 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/app.sh
 +++ b/luci-app-passwall2/root/usr/share/passwall2/app.sh
-@@ -836,7 +836,7 @@ acl_node() {
+@@ -848,7 +848,7 @@ acl_node() {
  		json_add_string "LOG" "0"
  		lua $APP_PATH/helper_dnsmasq.lua restart "$(json_dump)"
  	}
@@ -90,7 +90,7 @@ index 8bb931b6..7a2ed189 100755
  	[ -n "${XRAY_BIN}" ] && run_func="run_xray"
  	[ -n "${SINGBOX_BIN}" ] && run_func="run_singbox"
  	for nid in $(jsonfilter -s "${ACL_JSON}" -e '$.node_order[*]'); do
-@@ -845,6 +845,14 @@ acl_node() {
+@@ -857,6 +857,14 @@ acl_node() {
  		eval local ${_var}
  		local type=$(echo $(config_n_get $node type) | tr 'A-Z' 'a-z')
  		[ -n "${type}" ] || continue
@@ -105,7 +105,7 @@ index 8bb931b6..7a2ed189 100755
  		if [ "${type}" = "xray" ] && [ -n "${XRAY_BIN}" ]; then
  			run_func="run_xray"
  		elif [ "${type}" = "sing-box" ] && [ -n "${SINGBOX_BIN}" ]; then
-@@ -855,6 +863,11 @@ acl_node() {
+@@ -867,6 +875,11 @@ acl_node() {
  		if [ "$status" != 0 ]; then
  			log_i18n 2 "[%s] process %s error, skip this transparent proxy!" "${node}" "${config_file}"
  			cat ${_error_log_file} >> ${LOG_FILE}
@@ -117,7 +117,7 @@ index 8bb931b6..7a2ed189 100755
  			unset _error_log_file
  			continue
  		fi
-@@ -896,7 +909,11 @@ acl_node() {
+@@ -908,7 +921,11 @@ acl_node() {
  			log 2 "Dnsmasq[${dnsmasq_port}]:(127.0.0.1:${dns_listen_port})"
  		}
  		rm -f ${TMP_ACL_PATH}/acl_node_${nid}
@@ -129,7 +129,7 @@ index 8bb931b6..7a2ed189 100755
  }
  
  start() {
-@@ -912,6 +929,22 @@ start() {
+@@ -924,6 +941,22 @@ start() {
  	export ENABLE_DEPRECATED_GEOSITE=true
  	export ENABLE_DEPRECATED_GEOIP=true
  	export SS_SYSTEM_DNS_RESOLVER_FORCE_BUILTIN=1

@@ -13,7 +13,7 @@ changed setting is applied by the next update. Balancing nodes are synced after
 the nodes are created, and the config is backed up right before the commit.
 ---
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
-index 124df799..2a2b2c51 100755
+index 08559e9f..ea5713ba 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
 +++ b/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
 @@ -35,6 +35,9 @@ local function flush_log_buffer()
@@ -53,7 +53,7 @@ index 124df799..2a2b2c51 100755
  				uci_del(node['.name'])
  			end
  		end
-@@ -1896,7 +1899,7 @@ local function select_node(nodes, config, parentConfig)
+@@ -1905,7 +1908,7 @@ local function select_node(nodes, config, parentConfig)
  			for index, node in pairs(nodes) do
  				if config.currentNode.type and config.currentNode.remarks and config.currentNode.address and config.currentNode.port then
  					if node.type and node.remarks and node.address and node.port then
@@ -62,7 +62,7 @@ index 124df799..2a2b2c51 100755
  							if config.log == nil or config.log == true then
  								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("First Matching node:") .. " " .. node.remarks)
  							end
-@@ -1912,7 +1915,7 @@ local function select_node(nodes, config, parentConfig)
+@@ -1921,7 +1924,7 @@ local function select_node(nodes, config, parentConfig)
  			for index, node in pairs(nodes) do
  				if config.currentNode.type and config.currentNode.address and config.currentNode.port then
  					if node.type and node.address and node.port then
@@ -71,7 +71,7 @@ index 124df799..2a2b2c51 100755
  							if config.log == nil or config.log == true then
  								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Second Matching node:") .. " " .. node.remarks)
  							end
-@@ -1928,7 +1931,7 @@ local function select_node(nodes, config, parentConfig)
+@@ -1937,7 +1940,7 @@ local function select_node(nodes, config, parentConfig)
  			for index, node in pairs(nodes) do
  				if config.currentNode.address and config.currentNode.port then
  					if node.address and node.port then
@@ -80,7 +80,7 @@ index 124df799..2a2b2c51 100755
  							if config.log == nil or config.log == true then
  								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Third Matching node:") .. " " .. node.remarks)
  							end
-@@ -1944,7 +1947,7 @@ local function select_node(nodes, config, parentConfig)
+@@ -1953,7 +1956,7 @@ local function select_node(nodes, config, parentConfig)
  			for index, node in pairs(nodes) do
  				if config.currentNode.address then
  					if node.address then
@@ -89,7 +89,7 @@ index 124df799..2a2b2c51 100755
  							if config.log == nil or config.log == true then
  								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Fourth Matching node:") .. " " .. node.remarks)
  							end
-@@ -1960,7 +1963,7 @@ local function select_node(nodes, config, parentConfig)
+@@ -1969,7 +1972,7 @@ local function select_node(nodes, config, parentConfig)
  			for index, node in pairs(nodes) do
  				if config.currentNode.remarks then
  					if node.remarks then
@@ -98,7 +98,7 @@ index 124df799..2a2b2c51 100755
  							if config.log == nil or config.log == true then
  								log(log_level, i18n.translatef("Update [%s]", config.remarks) .. " " .. i18n.translatef("Fifth Matching node:") .. " " .. node.remarks)
  							end
-@@ -2033,7 +2036,8 @@ local function update_node(manual)
+@@ -2050,7 +2053,8 @@ local function update_node(manual)
  	if manual == 0 and next(group) then
  		uci_foreach("nodes", function(node)
  			-- Do not delete nodes if no new nodes are found or nodes were manually imported...
@@ -108,7 +108,7 @@ index 124df799..2a2b2c51 100755
  				uci_del(node['.name'])
  			end
  		end)
-@@ -2114,6 +2118,8 @@ local function update_node(manual)
+@@ -2131,6 +2135,8 @@ local function update_node(manual)
  				if type(value) == "number" then value = value .. "" end
  				values[key] = #value > 0 and value or nil
  			end
@@ -117,7 +117,7 @@ index 124df799..2a2b2c51 100755
  			-- Create each node with one values table; both ubus and native UCI support this interface.
  			uci:section(c_config, "nodes", api.gen_random_char(), values)
  		end
-@@ -2331,6 +2337,11 @@ local execute = function()
+@@ -2403,6 +2409,11 @@ local execute = function()
  						local doh = protocol == "https" and value.domain_resolver_dns_https or ""
  						md5_content = md5_content .. jsonStringify({protocol, dns or "", doh or ""})
  					end
@@ -129,7 +129,7 @@ index 124df799..2a2b2c51 100755
  					local new_md5 = #parsed_nodes > 0 and api.md5_string(md5_content) or ""
  					-- Skip rewriting nodes only when both nodes and effective DNS are unchanged.
  					if not manual_sub and new_md5 ~= "" and old_md5 == new_md5 then
-@@ -2364,12 +2375,14 @@ local execute = function()
+@@ -2436,12 +2447,14 @@ local execute = function()
  			end
  		end
  		local nodes_changed = update_node(0)
