@@ -9,10 +9,10 @@ Add option to allow specific HTTPS/SVCB records through DNS.
  1 file changed, 11 insertions(+)
 
 diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua
-index 10fcf13a..cf9f0daf 100644
+index 5ff3a827..451f2f86 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/global.lua
-@@ -272,6 +272,17 @@ o.remove = function(self, section)
+@@ -268,6 +268,17 @@ o.remove = function(self, section)
  	end
  end
  
