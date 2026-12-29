@@ -6,7 +6,7 @@ Subject: [PATCH] Refactor node_list.htm for improved functionality
 Updated various elements in the node_list.htm file to improve functionality and maintainability. Changes include adjustments to padding, URL encoding, and HTML escaping for better security and usability.
 ---
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/node_list/node_list.htm b/luci-app-passwall2/luasrc/view/passwall2/node_list/node_list.htm
-index 074c8c88..b2ea5d16 100644
+index ee18190..b2ea5d1 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/node_list/node_list.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/node_list/node_list.htm
 @@ -503,10 +503,21 @@ table td, .table .td {
@@ -41,12 +41,8 @@ index 074c8c88..b2ea5d16 100644
  						}
  						catch(e) {
  							json = null;
-@@ -633,22 +644,25 @@ table td, .table .td {
- 				const master = document.getElementById("node_list");
- 				const dom = master.getElementsByClassName("cbi-tab")[0];
- 				const current_group = dom ? (dom.getAttribute("group_name") || "default") : "default";
--				window.location.href='<%=api.url("add_node")%>?redirect=1&group=' + current_group;
-+				window.location.href='<%=api.url("add_node")%>?redirect=1&group=' + encodeURIComponent(current_group);
+@@ -636,19 +647,22 @@ table td, .table .td {
+ 				window.location.href='<%=api.url("add_node")%>?redirect=1&group=' + encodeURIComponent(current_group);
  				break;
  			case "copy":
 -				window.location.href = '<%=api.url("copy_node")%>' + "?section=" + cbi_id;
