@@ -26,7 +26,7 @@ none has a result the page shows a loading skeleton, and one sentence
 when the balancers cannot be queried.
 ---
 diff --git a/luci-app-passwall2/luasrc/controller/passwall2.lua b/luci-app-passwall2/luasrc/controller/passwall2.lua
-index 0d556ffe..6291bfe3 100644
+index d6b2caf8..46690967 100644
 --- a/luci-app-passwall2/luasrc/controller/passwall2.lua
 +++ b/luci-app-passwall2/luasrc/controller/passwall2.lua
 @@ -51,6 +51,7 @@ function index()
@@ -180,10 +180,10 @@ index 0d556ffe..6291bfe3 100644
  	local e = {}
  	e.use_time = ""
 diff --git a/luci-app-passwall2/luasrc/passwall2/util_xray.lua b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
-index d320019b..955a4d80 100644
+index 74fd6e76..a2ffc8fb 100644
 --- a/luci-app-passwall2/luasrc/passwall2/util_xray.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
-@@ -2182,6 +2182,37 @@ function gen_config(var)
+@@ -2186,6 +2186,37 @@ function gen_config(var)
  			}
  		}
  

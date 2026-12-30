@@ -9,7 +9,7 @@ Add function to retrieve allowed HTTPS domains for DNS.
  1 file changed, 27 insertions(+)
 
 diff --git a/luci-app-passwall2/luasrc/passwall2/util_xray.lua b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
-index 955a4d80..4495080d 100644
+index a2ffc8fb..f5565e2b 100644
 --- a/luci-app-passwall2/luasrc/passwall2/util_xray.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
 @@ -27,6 +27,23 @@ local function get_domain_excluded()
@@ -36,7 +36,7 @@ index 955a4d80..4495080d 100644
  local function get_log_level(s)
  	if s == "warn" then s = "warning" end
  	return s
-@@ -1902,6 +1919,16 @@ function gen_config(var)
+@@ -1906,6 +1923,16 @@ function gen_config(var)
  					sockopt = { dialerProxy = "direct" }
  				}
  			}

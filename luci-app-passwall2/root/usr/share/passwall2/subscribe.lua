@@ -894,7 +894,7 @@ local function processData(szType, content, add_mode, group, sub_cfg)
 			info = info:gsub("/$", "")
 		end
 
-		local hostInfo = split(base64Decode(UrlDecode(info)), "@")
+		local hostInfo = split(base64Decode(UrlDecode(info:gsub("%+", "%%2B"))), "@")
 		if hostInfo and #hostInfo > 0 then
 			local host_port = hostInfo[#hostInfo]
 			-- SIP002 requires an explicit port, so do not supply a default.
