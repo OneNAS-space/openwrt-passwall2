@@ -4,9 +4,11 @@ The description tells that the list is added to the global discard list when the
 and shows the words currently stored there as highlighted <code> items (HTML-escaped, at most 30),
 or why it is not in use.
 ---
+diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
+index 3a12a849..f841e0d7 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
-@@ -171,6 +171,33 @@
+@@ -172,6 +172,33 @@ o = s:option(DynamicList, "filter_discard_list", translate("Discard List"))
  o:depends("filter_keyword_mode", "1")
  o:depends("filter_keyword_mode", "3")
  o:depends("filter_keyword_mode", "4")

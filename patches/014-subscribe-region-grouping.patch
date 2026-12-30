@@ -14,7 +14,7 @@ Balancing nodes are synced after the nodes are created, and the config is
 backed up right before the commit.
 ---
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua b/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
-index 380f2c3..8df975d 100755
+index fa4e57d2..2aba70e0 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
 +++ b/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
 @@ -35,6 +35,9 @@ local function flush_log_buffer()
@@ -27,7 +27,7 @@ index 380f2c3..8df975d 100755
  
  -- these global functions are accessed all the time by the event handler
  -- so caching them is worth the effort
-@@ -1814,7 +1817,7 @@ local function truncate_nodes(group)
+@@ -1824,7 +1827,7 @@ local function truncate_nodes(group)
  			local removeNodesSet = {}
  			for k, v in pairs(config.currentNodes) do
  				if v.currentNode and v.currentNode.add_mode == "2" then
@@ -36,7 +36,7 @@ index 380f2c3..8df975d 100755
  						removeNodesSet[v.currentNode[".name"]] = true
  					end
  				end
-@@ -1829,7 +1832,7 @@ local function truncate_nodes(group)
+@@ -1839,7 +1842,7 @@ local function truncate_nodes(group)
  			end
  		else
  			if config.currentNode and config.currentNode.add_mode == "2" then
@@ -45,7 +45,7 @@ index 380f2c3..8df975d 100755
  					if config.delete then
  						config.delete(config)
  					elseif config.set then
-@@ -1841,7 +1844,7 @@ local function truncate_nodes(group)
+@@ -1851,7 +1854,7 @@ local function truncate_nodes(group)
  	end
  	uci_foreach("nodes", function(node)
  		if node.add_mode == "2" then
@@ -54,7 +54,7 @@ index 380f2c3..8df975d 100755
  				uci_del(node['.name'])
  			end
  		end
-@@ -1855,7 +1858,7 @@ local function truncate_nodes(group)
+@@ -1865,7 +1868,7 @@ local function truncate_nodes(group)
  end
  
  local function match_priority(old, node)
@@ -63,7 +63,7 @@ index 380f2c3..8df975d 100755
  	local same_remarks = old.remarks and old.remarks == node.remarks
  	if old.address and old.address == node.address then
  		if old.port and node.port and tostring(old.port) == tostring(node.port) then
-@@ -1944,7 +1947,7 @@ local function select_node(nodes, config, parentConfig)
+@@ -1954,7 +1957,7 @@ local function select_node(nodes, config, parentConfig)
  		if not server and config.currentNode.protocol == "_custom" then
  			for _, node in ipairs(nodes) do
  				if node.type == config.currentNode.type and node.protocol == "_custom" and
@@ -72,7 +72,7 @@ index 380f2c3..8df975d 100755
  					server = node[".name"]
  					break
  				end
-@@ -1975,7 +1978,7 @@ local function select_node(nodes, config, parentConfig)
+@@ -1985,7 +1988,7 @@ local function select_node(nodes, config, parentConfig)
  		end
  		if not server and config.currentNode.protocol == "_custom" then
  			for _, node in ipairs(nodes) do
@@ -81,7 +81,7 @@ index 380f2c3..8df975d 100755
  					server = node[".name"]
  					break
  				end
-@@ -2043,7 +2046,8 @@ local function update_node(manual)
+@@ -2053,7 +2056,8 @@ local function update_node(manual)
  	if manual == 0 and next(group) then
  		uci_foreach("nodes", function(node)
  			-- Do not delete nodes if no new nodes are found or nodes were manually imported...
@@ -91,7 +91,7 @@ index 380f2c3..8df975d 100755
  				uci_del(node['.name'])
  			end
  		end)
-@@ -2124,6 +2128,8 @@ local function update_node(manual)
+@@ -2134,6 +2138,8 @@ local function update_node(manual)
  				if type(value) == "number" then value = value .. "" end
  				values[key] = #value > 0 and value or nil
  			end
@@ -100,7 +100,7 @@ index 380f2c3..8df975d 100755
  			-- Create each node with one values table; both ubus and native UCI support this interface.
  			uci:section(c_config, "nodes", api.gen_random_char(), values)
  		end
-@@ -2396,6 +2402,11 @@ local execute = function()
+@@ -2406,6 +2412,11 @@ local execute = function()
  						local doh = protocol == "https" and value.domain_resolver_dns_https or ""
  						md5_content = md5_content .. jsonStringify({protocol, dns or "", doh or ""})
  					end
@@ -112,7 +112,7 @@ index 380f2c3..8df975d 100755
  					local new_md5 = #parsed_nodes > 0 and api.md5_string(md5_content) or ""
  					-- Skip rewriting nodes only when both nodes and effective DNS are unchanged.
  					if not manual_sub and new_md5 ~= "" and old_md5 == new_md5 then
-@@ -2429,12 +2440,14 @@ local execute = function()
+@@ -2439,12 +2450,14 @@ local execute = function()
  			end
  		end
  		local nodes_changed = update_node(0)

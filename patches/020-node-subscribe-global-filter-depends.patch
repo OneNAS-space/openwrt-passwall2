@@ -4,10 +4,10 @@ The global Discard List and Keep List had no dependency on the filter mode, so w
 earlier mode stayed in UCI. They now depend on the mode like the lists on the subscription page.
 ---
 diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua
-index 59cd5bd..f42f5d2 100644
+index 28539df2..a815a824 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua
-@@ -55,8 +55,14 @@ o:value("3", translate("Discard List,But Keep List First"))
+@@ -56,8 +56,14 @@ o:value("3", translate("Discard List,But Keep List First"))
  o:value("4", translate("Keep List,But Discard List First"))
  
  o = s:option(DynamicList, "filter_discard_list", translate("Discard List"))

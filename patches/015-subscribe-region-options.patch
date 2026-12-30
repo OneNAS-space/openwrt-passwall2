@@ -26,10 +26,10 @@ index 3a79c56f..eb23f7ca 100644
  			return
  		end
 diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua
-index 662b06e8..59cd5bdc 100644
+index 833f3aa0..28539df2 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe.lua
-@@ -166,8 +166,10 @@ o.write = function(self, section, value)
+@@ -167,8 +167,10 @@ o.write = function(self, section, value)
  	local old = m:get(section, self.option) or ""
  	if old ~= value then
  		m:foreach("nodes", function(e)
@@ -42,7 +42,7 @@ index 662b06e8..59cd5bdc 100644
  			end
  			if e["protocol"] and (e["protocol"] == "_balancing" or e["protocol"] == "_urltest") and e["node_group"] then
  				local gs = ""
-@@ -198,7 +200,8 @@ o.cfgvalue = function(t, n)
+@@ -199,7 +201,8 @@ o.cfgvalue = function(t, n)
  	str = str ~= "" and "<br>" .. str or ""
  	local num = 0
  	m:foreach("nodes", function(s)
@@ -53,10 +53,10 @@ index 662b06e8..59cd5bdc 100644
  		end
  	end)
 diff --git a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
-index 2d5f594b..7b9351c9 100644
+index 0aa17a3a..3a12a849 100644
 --- a/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
 +++ b/luci-app-passwall2/luasrc/model/cbi/passwall2/client/node_subscribe_config.lua
-@@ -89,8 +89,10 @@ o.write = function(self, section, value)
+@@ -90,8 +90,10 @@ o.write = function(self, section, value)
  	local old = m:get(section, self.option) or ""
  	if old ~= value then
  		m:foreach("nodes", function(e)
@@ -69,7 +69,7 @@ index 2d5f594b..7b9351c9 100644
  			end
  			if e["protocol"] and (e["protocol"] == "_balancing" or e["protocol"] == "_urltest") and e["node_group"] then
  				local gs = ""
-@@ -175,6 +177,19 @@ o:depends("filter_keyword_mode", "2")
+@@ -176,6 +178,19 @@ o:depends("filter_keyword_mode", "2")
  o:depends("filter_keyword_mode", "3")
  o:depends("filter_keyword_mode", "4")
  

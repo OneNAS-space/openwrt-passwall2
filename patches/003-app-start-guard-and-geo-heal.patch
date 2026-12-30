@@ -44,10 +44,10 @@ in use does not restart a service that is running.
  2 files changed, 41 insertions(+), 3 deletions(-)
 
 diff --git a/luci-app-passwall2/luasrc/passwall2/api.lua b/luci-app-passwall2/luasrc/passwall2/api.lua
-index b3bb9af5..ce1746fd 100644
+index 86c6a50a..bfc9e392 100644
 --- a/luci-app-passwall2/luasrc/passwall2/api.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/api.lua
-@@ -1624,6 +1624,10 @@ function to_move(app_name,file)
+@@ -1632,6 +1632,10 @@ function to_move(app_name,file)
  	end
  
  	local flag = sys.call('busybox pgrep -af "passwall2/.*'.. app_name ..'" >/dev/null')
@@ -58,7 +58,7 @@ index b3bb9af5..ce1746fd 100644
  	if flag == 0 then
  		sys.call("/etc/init.d/passwall2 stop")
  	end
-@@ -1631,7 +1635,8 @@ function to_move(app_name,file)
+@@ -1639,7 +1643,8 @@ function to_move(app_name,file)
  	result = exec("/bin/mv", { "-f", bin_path, app_path }, nil, command_timeout) == 0
  
  	sys.call(cmd_rm_tmp)
@@ -68,7 +68,7 @@ index b3bb9af5..ce1746fd 100644
  		sys.call("/etc/init.d/passwall2 restart >/dev/null 2>&1 &")
  	end
  
-@@ -1642,7 +1647,7 @@ function to_move(app_name,file)
+@@ -1650,7 +1655,7 @@ function to_move(app_name,file)
  		}
  	end
  
