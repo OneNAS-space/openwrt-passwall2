@@ -610,8 +610,8 @@ function gen_config_server(node)
 	local settings = nil
 	local routing = nil
 	local outbounds = {
-		{ protocol = "freedom", tag = "direct", settings = { firewall = {{ action = "allow" }}}},
-		{ protocol = "freedom", tag = "blocked", settings = { firewall = {{ action = "block", delay = 0, logLevel = "none" }} } }
+		{ protocol = "direct", tag = "direct", settings = { firewall = {{ action = "allow" }}}},
+		{ protocol = "direct", tag = "blocked", settings = { firewall = {{ action = "block", delay = 0, logLevel = "none" }} } }
 	}
 
 	local users = node.users or {}
@@ -771,7 +771,7 @@ function gen_config_server(node)
 		local outbound = nil
 		if node.outbound_node == "_iface" and node.outbound_node_iface then
 			outbound = {
-				protocol = "freedom",
+				protocol = "direct",
 				tag = "outbound",
 				streamSettings = {
 					sockopt = {
@@ -1476,7 +1476,7 @@ function gen_config(var)
 				if node.iface then
 					outbound = {
 						tag = tag,
-						protocol = "freedom",
+						protocol = "direct",
 						streamSettings = {
 							sockopt = {
 								mark = 255,
@@ -2245,7 +2245,7 @@ function gen_config(var)
 		end
 
 		local direct_outbound = {
-			protocol = "freedom",
+			protocol = "direct",
 			tag = "direct",
 			settings = {
 				firewall = {{ action = "allow" }}
@@ -2264,7 +2264,7 @@ function gen_config(var)
 		end
 
 		local blackhole_outbound = {
-			protocol = "freedom",
+			protocol = "direct",
 			tag = "blackhole",
 			settings = { firewall = {{ action = "block", delay = 0, logLevel = "none" }} }
 		}
@@ -2380,7 +2380,7 @@ function gen_proto_config(var)
 	end
 
 	table.insert(outbounds, {
-		protocol = "freedom",
+		protocol = "direct",
 		tag = "direct",
 		settings = {
 			firewall = {{ action = "allow" }}

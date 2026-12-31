@@ -180,7 +180,7 @@ index d6b2caf8..46690967 100644
  	local e = {}
  	e.use_time = ""
 diff --git a/luci-app-passwall2/luasrc/passwall2/util_xray.lua b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
-index 74fd6e76..a2ffc8fb 100644
+index 7f0941ef..fb9c7974 100644
 --- a/luci-app-passwall2/luasrc/passwall2/util_xray.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
 @@ -2186,6 +2186,37 @@ function gen_config(var)
@@ -219,7 +219,7 @@ index 74fd6e76..a2ffc8fb 100644
 +		end
 +
  		local direct_outbound = {
- 			protocol = "freedom",
+ 			protocol = "direct",
  			tag = "direct",
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm b/luci-app-passwall2/luasrc/view/passwall2/global/status_details.htm
 new file mode 100644

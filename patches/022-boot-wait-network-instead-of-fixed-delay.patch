@@ -156,10 +156,10 @@ index 8aafabb9..f3048536 100755
  
  boot() {
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/app.sh b/luci-app-passwall2/root/usr/share/passwall2/app.sh
-index 31f0afd4..7515a6e1 100755
+index 18f11881..b0cd00d9 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/app.sh
 +++ b/luci-app-passwall2/root/usr/share/passwall2/app.sh
-@@ -1103,6 +1103,8 @@ get_config() {
+@@ -1106,6 +1106,8 @@ get_config() {
  	PROXY_IPV6=$(config_n_get @global_forwarding[0] ipv6_tproxy 0)
  	DIRECT_DNS_QUERY_STRATEGY=$(config_n_get @global[0] direct_dns_query_strategy UseIP)
  
