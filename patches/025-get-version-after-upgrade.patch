@@ -1,0 +1,40 @@
+From 5d8f2a6c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f Mon Sep 17 00:00:00 2001
+From: Jackie Han <jackie.han@gmail.com>
+Date: Thu, 1 Jan 2027 10:00:00 +0800
+Subject: [PATCH] get_version: ignore a cached version older than the package database
+
+get_version() caches the installed version in /tmp. A package upgrade clears
+that cache from its post-upgrade script, but the package database is updated
+only when the transaction ends, so a request in between (for example a
+PassWall2 page that is still open in a browser) caches the version that is
+being replaced. The wrong version then stays until the next reboot: the
+update check keeps offering the installed version, and the "?v=" suffix that
+busts the browser cache of cbi.js, func.js and more_menu.js stays old.
+
+Compare the modification time of the cache with the package database
+(apk: /lib/apk/db/installed, opkg: /usr/lib/opkg/status) and read the version
+again when the database is newer.
+---
+diff --git a/luci-app-passwall2/luasrc/passwall2/api.lua b/luci-app-passwall2/luasrc/passwall2/api.lua
+index 414b1c3..d4c80fb 100644
+--- a/luci-app-passwall2/luasrc/passwall2/api.lua
++++ b/luci-app-passwall2/luasrc/passwall2/api.lua
+@@ -1652,6 +1652,18 @@ end
+ function get_version()
+ 	local version_file = CACHE_PATH .. "/passwall2_version"
+ 	local version = trim(fs.readfile(version_file) or "")
++	-- The post-upgrade script clears this cache, but the package database is only updated
++	-- afterwards: a page rendered in between caches the version that is being replaced.
++	-- A cache older than the package database is therefore stale.
++	if version ~= "" then
++		local cached = fs.stat(version_file, "mtime") or 0
++		for _, db in ipairs({"/lib/apk/db/installed", "/usr/lib/opkg/status"}) do
++			if (fs.stat(db, "mtime") or 0) > cached then
++				version = ""
++				break
++			end
++		end
++	end
+ 	if version == "" then
+ 		version = trim(sys.exec("opkg list-installed luci-app-passwall2 2>/dev/null | awk '{print $3}'") or "")
+ 		if version == "" then
