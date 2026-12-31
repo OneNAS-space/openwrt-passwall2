@@ -34,41 +34,29 @@ cause a download/restart loop.
 
 Finally, after App Update replaces a core, also start PassWall2 when it is
 switched on but nothing is running, which is what a start skipped for a
-missing core leaves behind, and return started=true so the page can show
-the log. Only a running core triggered a restart before, so the service
-stayed down after the core had been installed. Updating a core that is not
-in use does not restart a service that is running.
+missing core leaves behind: update_core in the init script restarts the
+service in that case too, and api.to_move returns started=true so the page
+can show the log. Only a running core triggered a restart before, so the
+service stayed down after the core had been installed. Updating a core that
+is not in use does not restart a service that is running.
 ---
- luci-app-passwall2/luasrc/passwall2/api.lua   |  9 +++--
- .../root/usr/share/passwall2/app.sh           | 35 ++++++++++++++++++-
- 2 files changed, 41 insertions(+), 3 deletions(-)
-
 diff --git a/luci-app-passwall2/luasrc/passwall2/api.lua b/luci-app-passwall2/luasrc/passwall2/api.lua
-index 86c6a50a..bfc9e392 100644
+index ceacad5..414b1c3 100644
 --- a/luci-app-passwall2/luasrc/passwall2/api.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/api.lua
-@@ -1632,6 +1632,10 @@ function to_move(app_name,file)
+@@ -1630,6 +1630,11 @@ function to_move(app_name,file)
+ 		end
  	end
  
- 	local flag = sys.call('busybox pgrep -af "passwall2/.*'.. app_name ..'" >/dev/null')
 +	-- PassWall2 is switched on but nothing is running (the start was skipped for a missing core).
-+	local was_off = flag ~= 0
++	-- update_core starts it once the core is in place.
++	local was_off = sys.call('busybox pgrep -af "passwall2/.*'.. app_name ..'" >/dev/null') ~= 0
 +		and require("luci.model.uci").cursor():get(appname, "@global[0]", "enabled") == "1"
 +		and sys.call('busybox pgrep -f "passwall2/bin/.*acl_default[.]json" >/dev/null') ~= 0
- 	if flag == 0 then
- 		sys.call("/etc/init.d/passwall2 stop")
- 	end
-@@ -1639,7 +1643,8 @@ function to_move(app_name,file)
- 	result = exec("/bin/mv", { "-f", bin_path, app_path }, nil, command_timeout) == 0
- 
+ 	result = sys.call(string.format("/etc/init.d/passwall2 update_core %s %s %s >/dev/null 2>&1",
+ 		util.shellquote(app_name), util.shellquote(bin_path), util.shellquote(app_path))) == 0
  	sys.call(cmd_rm_tmp)
--	if flag == 0 then
-+	-- A service that was off for a missing core is started now that a core is here.
-+	if flag == 0 or was_off then
- 		sys.call("/etc/init.d/passwall2 restart >/dev/null 2>&1 &")
- 	end
- 
-@@ -1650,7 +1655,7 @@ function to_move(app_name,file)
+@@ -1641,7 +1646,7 @@ function to_move(app_name,file)
  		}
  	end
  
@@ -77,8 +65,34 @@ index 86c6a50a..bfc9e392 100644
  end
  
  function get_version()
+diff --git a/luci-app-passwall2/root/etc/init.d/passwall2 b/luci-app-passwall2/root/etc/init.d/passwall2
+index 2a37bf8..f9d854f 100755
+--- a/luci-app-passwall2/root/etc/init.d/passwall2
++++ b/luci-app-passwall2/root/etc/init.d/passwall2
+@@ -83,13 +83,20 @@ restart() {
+ 	return "$status"
+ }
+ 
++core_install_needs_start() {
++	[ "$(config_n_get @global[0] enabled)" = "1" ] &&
++	! busybox pgrep -f "passwall2/bin/.*acl_default[.]json" >/dev/null
++}
++
+ extra_command "update_core" "Update a PassWall2 component"
+ update_core() {
+ 	[ "$1" = update_core ] && shift
+ 	[ -n "$1" ] && [ -f "$2" ] && [ -n "$3" ] || return 1
+ 	set_lock_wait || return 1
+ 	# Check under lock so a concurrent restart cannot make the core appear inactive.
+-	if busybox pgrep -af "passwall2/.*$1" >/dev/null; then
++	# A service that is switched on but not running (its start was skipped for a missing core)
++	# is started as well, now that the core is in place.
++	if busybox pgrep -af "passwall2/.*$1" >/dev/null || core_install_needs_start; then
+ 		restart_locked "" "$2" "$3"
+ 	else
+ 		mv -f "$2" "$3"
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/app.sh b/luci-app-passwall2/root/usr/share/passwall2/app.sh
-index 28292315..18f11881 100755
+index 2829231..18f1188 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/app.sh
 +++ b/luci-app-passwall2/root/usr/share/passwall2/app.sh
 @@ -851,7 +851,7 @@ acl_node() {
