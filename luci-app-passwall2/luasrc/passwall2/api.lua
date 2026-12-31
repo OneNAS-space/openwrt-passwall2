@@ -17,7 +17,6 @@ jsonc = require "luci.jsonc"
 i18n = require "luci.i18n"
 
 curl_args = { "-skfL", "--connect-timeout 3", "--retry 3", "-H 'Accept: */*'" }
-command_timeout = 300
 DIRECT_GID = 9912
 OPENWRT_ARCH = nil
 DISTRIB_ARCH = nil
@@ -1631,22 +1630,14 @@ function to_move(app_name,file)
 		end
 	end
 
-	local flag = sys.call('busybox pgrep -af "passwall2/.*'.. app_name ..'" >/dev/null')
 	-- PassWall2 is switched on but nothing is running (the start was skipped for a missing core).
-	local was_off = flag ~= 0
+	-- update_core starts it once the core is in place.
+	local was_off = sys.call('busybox pgrep -af "passwall2/.*'.. app_name ..'" >/dev/null') ~= 0
 		and require("luci.model.uci").cursor():get(appname, "@global[0]", "enabled") == "1"
 		and sys.call('busybox pgrep -f "passwall2/bin/.*acl_default[.]json" >/dev/null') ~= 0
-	if flag == 0 then
-		sys.call("/etc/init.d/passwall2 stop")
-	end
-
-	result = exec("/bin/mv", { "-f", bin_path, app_path }, nil, command_timeout) == 0
-
+	result = sys.call(string.format("/etc/init.d/passwall2 update_core %s %s %s >/dev/null 2>&1",
+		util.shellquote(app_name), util.shellquote(bin_path), util.shellquote(app_path))) == 0
 	sys.call(cmd_rm_tmp)
-	-- A service that was off for a missing core is started now that a core is here.
-	if flag == 0 or was_off then
-		sys.call("/etc/init.d/passwall2 restart >/dev/null 2>&1 &")
-	end
 
 	if not result or not fs.access(app_path) then
 		return {

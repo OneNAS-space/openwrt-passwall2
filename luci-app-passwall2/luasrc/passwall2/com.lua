@@ -1,13 +1,18 @@
 local _M = {}
 
+-- Cached copies of the GitHub release API responses, refreshed every few hours by
+-- OneNAS-space/openwrt-passwall-packages ("Auto cache software release jsons").
+-- passwall2-release-api.json there describes the releases of OneNAS-space/openwrt-passwall2.
+local api_cache = "https://github.com/OneNAS-space/openwrt-passwall-packages/releases/download/api-cache/"
+
 local function gh_release_url(self)
 	--return "https://api.github.com/repos/" .. self.repo .. "/releases/latest"
-	return "https://github.com/Openwrt-Passwall/openwrt-passwall-packages/releases/download/api-cache/" .. string.lower(self.name) .. "-release-api.json"
+	return api_cache .. string.lower(self.name) .. "-release-api.json"
 end
 
 local function gh_pre_release_url(self)
 	--return "https://api.github.com/repos/" .. self.repo .. "/releases?per_page=1"
-	return "https://github.com/Openwrt-Passwall/openwrt-passwall-packages/releases/download/api-cache/" .. string.lower(self.name) .. "-pre-release-api.json"
+	return api_cache .. string.lower(self.name) .. "-pre-release-api.json"
 end
 
 _M.order = {
