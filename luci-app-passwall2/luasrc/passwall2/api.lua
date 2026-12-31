@@ -1652,6 +1652,18 @@ end
 function get_version()
 	local version_file = CACHE_PATH .. "/passwall2_version"
 	local version = trim(fs.readfile(version_file) or "")
+	-- The post-upgrade script clears this cache, but the package database is only updated
+	-- afterwards: a page rendered in between caches the version that is being replaced.
+	-- A cache older than the package database is therefore stale.
+	if version ~= "" then
+		local cached = fs.stat(version_file, "mtime") or 0
+		for _, db in ipairs({"/lib/apk/db/installed", "/usr/lib/opkg/status"}) do
+			if (fs.stat(db, "mtime") or 0) > cached then
+				version = ""
+				break
+			end
+		end
+	end
 	if version == "" then
 		version = trim(sys.exec("opkg list-installed luci-app-passwall2 2>/dev/null | awk '{print $3}'") or "")
 		if version == "" then
