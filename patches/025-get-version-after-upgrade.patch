@@ -16,10 +16,10 @@ Compare the modification time of the cache with the package database
 again when the database is newer.
 ---
 diff --git a/luci-app-passwall2/luasrc/passwall2/api.lua b/luci-app-passwall2/luasrc/passwall2/api.lua
-index 414b1c3..d4c80fb 100644
+index aa64a682..f3f68602 100644
 --- a/luci-app-passwall2/luasrc/passwall2/api.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/api.lua
-@@ -1652,6 +1652,18 @@ end
+@@ -1646,6 +1646,18 @@ end
  function get_version()
  	local version_file = CACHE_PATH .. "/passwall2_version"
  	local version = trim(fs.readfile(version_file) or "")

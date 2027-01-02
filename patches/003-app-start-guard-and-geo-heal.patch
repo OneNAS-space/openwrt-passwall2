@@ -41,10 +41,10 @@ service stayed down after the core had been installed. Updating a core that
 is not in use does not restart a service that is running.
 ---
 diff --git a/luci-app-passwall2/luasrc/passwall2/api.lua b/luci-app-passwall2/luasrc/passwall2/api.lua
-index ceacad5..414b1c3 100644
+index 415b0681..aa64a682 100644
 --- a/luci-app-passwall2/luasrc/passwall2/api.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/api.lua
-@@ -1630,6 +1630,11 @@ function to_move(app_name,file)
+@@ -1624,6 +1624,11 @@ function to_move(app_name,file)
  		end
  	end
  
@@ -56,7 +56,7 @@ index ceacad5..414b1c3 100644
  	result = sys.call(string.format("/etc/init.d/passwall2 update_core %s %s %s >/dev/null 2>&1",
  		util.shellquote(app_name), util.shellquote(bin_path), util.shellquote(app_path))) == 0
  	sys.call(cmd_rm_tmp)
-@@ -1641,7 +1646,7 @@ function to_move(app_name,file)
+@@ -1635,7 +1640,7 @@ function to_move(app_name,file)
  		}
  	end
  
@@ -66,7 +66,7 @@ index ceacad5..414b1c3 100644
  
  function get_version()
 diff --git a/luci-app-passwall2/root/etc/init.d/passwall2 b/luci-app-passwall2/root/etc/init.d/passwall2
-index 2a37bf8..f9d854f 100755
+index 2a37bf82..f9d854f7 100755
 --- a/luci-app-passwall2/root/etc/init.d/passwall2
 +++ b/luci-app-passwall2/root/etc/init.d/passwall2
 @@ -83,13 +83,20 @@ restart() {
@@ -92,7 +92,7 @@ index 2a37bf8..f9d854f 100755
  	else
  		mv -f "$2" "$3"
 diff --git a/luci-app-passwall2/root/usr/share/passwall2/app.sh b/luci-app-passwall2/root/usr/share/passwall2/app.sh
-index 2829231..18f1188 100755
+index 28292315..18f11881 100755
 --- a/luci-app-passwall2/root/usr/share/passwall2/app.sh
 +++ b/luci-app-passwall2/root/usr/share/passwall2/app.sh
 @@ -851,7 +851,7 @@ acl_node() {

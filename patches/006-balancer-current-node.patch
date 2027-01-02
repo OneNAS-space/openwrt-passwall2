@@ -180,10 +180,10 @@ index d6b2caf8..46690967 100644
  	local e = {}
  	e.use_time = ""
 diff --git a/luci-app-passwall2/luasrc/passwall2/util_xray.lua b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
-index 0164575b..6e207a08 100644
+index ff7ace4a..9175bdce 100644
 --- a/luci-app-passwall2/luasrc/passwall2/util_xray.lua
 +++ b/luci-app-passwall2/luasrc/passwall2/util_xray.lua
-@@ -2198,6 +2198,37 @@ function gen_config(var)
+@@ -2216,6 +2216,37 @@ function gen_config(var)
  			}
  		}
  
