@@ -6,10 +6,10 @@ Subject: [PATCH] Refactor node_list.htm for improved functionality
 Updated various elements in the node_list.htm file to improve functionality and maintainability. Changes include adjustments to padding, URL encoding, and HTML escaping for better security and usability.
 ---
 diff --git a/luci-app-passwall2/luasrc/view/passwall2/node_list/node_list.htm b/luci-app-passwall2/luasrc/view/passwall2/node_list/node_list.htm
-index ee18190..b2ea5d1 100644
+index 6c608710..8486c01b 100644
 --- a/luci-app-passwall2/luasrc/view/passwall2/node_list/node_list.htm
 +++ b/luci-app-passwall2/luasrc/view/passwall2/node_list/node_list.htm
-@@ -503,10 +503,21 @@ table td, .table .td {
+@@ -504,10 +504,21 @@ table td, .table .td {
  		max-height: none !important;
  		font: inherit !important;
  		line-height: 1.2 !important;
@@ -32,7 +32,7 @@ index ee18190..b2ea5d1 100644
  	.pw-filter .pw-filter-count {
  		opacity: 0.8;
  	}
-@@ -590,7 +601,7 @@ table td, .table .td {
+@@ -591,7 +602,7 @@ table td, .table .td {
  					var json = null;
  					if (xhr.getResponseHeader("Content-Type") == "application/json") {
  						try {
@@ -41,7 +41,7 @@ index ee18190..b2ea5d1 100644
  						}
  						catch(e) {
  							json = null;
-@@ -636,19 +647,22 @@ table td, .table .td {
+@@ -637,19 +648,22 @@ table td, .table .td {
  				window.location.href='<%=api.url("add_node")%>?redirect=1&group=' + encodeURIComponent(current_group);
  				break;
  			case "copy":
@@ -68,7 +68,7 @@ index ee18190..b2ea5d1 100644
  				const parent = row.parentNode;
  				let firstDataRow = parent.querySelector("tr:not(.cbi-section-table-titles)");
  				if (firstDataRow && firstDataRow !== row) {
-@@ -1047,7 +1061,7 @@ table td, .table .td {
+@@ -1048,7 +1062,7 @@ table td, .table .td {
  	// List drag and rearrange
  	function initSortableForTable(table) {
  		if (!table) return null;
@@ -77,7 +77,7 @@ index ee18190..b2ea5d1 100644
  		var root = table.querySelector('tbody') || table;
  		if (root._sortable_initialized) return root._sortable_instance;
  		root._sortable_initialized = true;
-@@ -1098,8 +1112,11 @@ table td, .table .td {
+@@ -1099,8 +1113,11 @@ table td, .table .td {
  		}
  	}
  
@@ -90,7 +90,7 @@ index ee18190..b2ea5d1 100644
  			"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
  		}[c]));
  	}
-@@ -1218,6 +1235,35 @@ table td, .table .td {
+@@ -1219,6 +1236,35 @@ table td, .table .td {
  			: null;
  	}
  
@@ -126,7 +126,7 @@ index ee18190..b2ea5d1 100644
  	const add_link_div = {
  		open() {
  			document.body.classList.add('modal-open');
-@@ -1235,34 +1281,69 @@ table td, .table .td {
+@@ -1236,34 +1282,69 @@ table td, .table .td {
  			document.body.classList.remove('modal-open');
  		},
  		add_node() {
@@ -210,7 +210,7 @@ index ee18190..b2ea5d1 100644
  					const xhr = new XMLHttpRequest();
  					xhr.open('POST', '<%=api.url("link_add_node")%>', true);
  					xhr.onload = function () {
-@@ -1300,7 +1381,7 @@ table td, .table .td {
+@@ -1301,7 +1382,7 @@ table td, .table .td {
  	const reassign_group_div = {
  		open() {
  			const ids = [];
@@ -219,7 +219,7 @@ index ee18190..b2ea5d1 100644
  			if (!visibleContainer) return;
  			const doms = visibleContainer.getElementsByClassName("nodes_select");
  			if (doms && doms.length > 0) {
-@@ -1330,7 +1411,7 @@ table td, .table .td {
+@@ -1331,7 +1412,7 @@ table td, .table .td {
  		action() {
  			const ids = [];
  			const group = get_group_value("reassign_group_custom");
@@ -228,7 +228,7 @@ index ee18190..b2ea5d1 100644
  			if (!visibleContainer) return;
  			const doms = visibleContainer.getElementsByClassName("nodes_select");
  			if (doms && doms.length > 0) {
-@@ -1374,7 +1455,7 @@ table td, .table .td {
+@@ -1375,7 +1456,7 @@ table td, .table .td {
  		set(type, config) {
  			if (confirm('<%:Are you sure set this node?%>') == true){
  				ajax.abortAll();
@@ -237,7 +237,7 @@ index ee18190..b2ea5d1 100644
  			}
  		}
  	}
-@@ -1429,7 +1510,7 @@ table td, .table .td {
+@@ -1430,7 +1511,7 @@ table td, .table .td {
  		<td class="td cbi-value-field pw-urltest">{{url_test}}</td>
  		<td class="td cbi-section-table-cell nowrap cbi-section-actions pw-actions">
  			<div class="node-wrapper">
@@ -246,7 +246,7 @@ index ee18190..b2ea5d1 100644
  				<input class="btn cbi-button cbi-button-apply" type="button" value="<%:Use%>" id="apply_{{id}}" onclick="set_node_div.open('{{id}}')"/>
  				<input class="btn cbi-button cbi-button-add" type="button" value="<%:Copy%>" onclick="node_action('copy', '{{id}}')"/>
  				<input class="btn cbi-button cbi-button-edit" type="button" value="<%:Edit%>" onclick="node_action('edit', '{{id}}')" alt="<%:Edit%>" title="<%:Edit%>">
-@@ -1471,11 +1552,68 @@ table td, .table .td {
+@@ -1472,11 +1553,68 @@ table td, .table .td {
  	if (window.pw2NodeSort)
  		pw2NodeSort.init();
  
@@ -316,7 +316,7 @@ index ee18190..b2ea5d1 100644
  		if (type == "sing-box" || type == "Xray") {
  			let protocol = o["protocol"]
  			let p = "";
-@@ -1525,10 +1663,11 @@ table td, .table .td {
+@@ -1526,10 +1664,11 @@ table td, .table .td {
  		} else {
  			port_s = o["hysteria_hop"] || o["hysteria2_hop"];
  		}
@@ -330,7 +330,7 @@ index ee18190..b2ea5d1 100644
  		}
  		return str;
  	}
-@@ -1563,7 +1702,7 @@ table td, .table .td {
+@@ -1564,7 +1703,7 @@ table td, .table .td {
  					//Node List
  					var new_nodes_table_dom = nodes_table_template.cloneNode(true);
  					var _html = new_nodes_table_dom.innerHTML;
@@ -339,7 +339,7 @@ index ee18190..b2ea5d1 100644
  					var node_tr_html = "";
  					for (var i = 0; i < group_nodes[group].length; i++) {
  						let o = group_nodes[group][i]
-@@ -1585,23 +1724,24 @@ table td, .table .td {
+@@ -1586,23 +1725,24 @@ table td, .table .td {
  						} else {
  							innerHTML = innerHTML.split("{{url_test}}").join('<span class="ping_value"><a href="javascript:void(0)" style="color:inherit">---</a></span>');
  						}
@@ -371,7 +371,7 @@ index ee18190..b2ea5d1 100644
  
  						node_tr_html += innerHTML
  					}
-@@ -1614,12 +1754,15 @@ table td, .table .td {
+@@ -1615,12 +1755,15 @@ table td, .table .td {
  					group_name = "<%:default%>"
  				}
  
@@ -390,7 +390,7 @@ index ee18190..b2ea5d1 100644
  					'' + table_html +
  					'</div>'
  			}
-@@ -1640,6 +1783,14 @@ table td, .table .td {
+@@ -1641,6 +1784,14 @@ table td, .table .td {
  
  			document.getElementById("node_list").innerHTML = addTabDOM(tab_ul_li_html, tab_content_html);
  
@@ -405,7 +405,7 @@ index ee18190..b2ea5d1 100644
  			for (let group in group_nodes) {
  				cbi_t_add("<%=appname%>.nodes", group)
  			}
-@@ -1675,6 +1826,7 @@ table td, .table .td {
+@@ -1676,6 +1827,7 @@ table td, .table .td {
  			pingAllNodes();
  			if (window.pw2NodeSort)
  				pw2NodeSort.enhanceAll();
@@ -413,7 +413,7 @@ index ee18190..b2ea5d1 100644
  		});
  	}
  
-@@ -1840,7 +1992,7 @@ table td, .table .td {
+@@ -1841,7 +1993,7 @@ table td, .table .td {
  			<%- if #shunt_rule_list > 0 then
  				for i, v in ipairs(shunt_rule_list) do
  			-%>
